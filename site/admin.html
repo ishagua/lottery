@@ -1,0 +1,218 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>49图库 · 管理控制台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7fa;color:#202125;font:15px/1.6 system-ui,"Microsoft Yahei",sans-serif;--a:#ffda00;--side:#191919;--letter:white;--select:#3a341d;--hi:#ffda00}
+body.light{--a:#28b589;--side:white;--letter:#22352f;--select:#dff7ee;--hi:#007957}
+body.blue{--a:#659fff;--side:#102348;--letter:#f4f7ff;--select:#234781;--hi:#badcff}
+[hidden]{display:none!important}
+aside{width:252px;position:fixed;inset:0 auto 0 0;overflow:auto;box-shadow:4px 0 18px #0001;background:var(--side);color:var(--letter);scrollbar-color:var(--a) transparent;scrollbar-width:thin}
+aside strong{display:block;font-size:20px;padding:22px 25px;border-bottom:1px solid #8883;letter-spacing:1px}
+aside small{display:block;padding:20px 20px 4px;color:#91949b}
+button,a{font:inherit;cursor:pointer;text-decoration:none;color:inherit}
+aside button,aside a{display:block;border:none;padding:14px 22px;background:none;width:100%;text-align:left;border-left:4px solid transparent;font-weight:600;font-size:16px}
+aside button:hover,aside a:hover{background:#8882}
+aside .on{border-color:var(--a);background:var(--select);color:var(--hi)}
+main{margin-left:252px;padding:36px 4%;max-width:1310px}
+h1{margin:0;font-size:29px}h2{font-size:19px;line-height:1.25;border-left:5px solid var(--a);padding-left:12px;margin:0 0 21px}
+p{color:#686e78;margin:6px 0 20px}
+section,#login{max-width:960px;background:white;border:1px solid #e2e5eb;padding:26px;border-radius:18px;margin:20px 0;box-shadow:0 3px 12px #00000009}
+#login{width:min(420px,94%);margin:14vh auto;padding:34px;border-top:6px solid #ffda00}
+input,select,textarea{display:block;border:1px solid #d3d8e0;width:100%;padding:10px 12px;font:inherit;color:#1b2437;background:white;border-radius:9px;margin:6px 0 15px;min-width:0}
+input:focus,textarea:focus,select:focus{outline:2px solid #3294ed}
+label{display:block;font-weight:600;min-width:0}
+button{border-radius:0}
+main button,#login button,main a{border:1px solid #dadfe5;background:#fff;border-radius:9px;padding:9px 16px;font-weight:600;margin:6px 4px 0 0;display:inline-block}
+main .primary,#login button{background:var(--a);color:#162333;border-color:transparent}
+.bad{color:#bd2634}.grid,.themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(166px,1fr));gap:14px}
+.themes button{margin:0;text-align:left;padding:9px}.themes .picked{outline:3px solid var(--a)}
+.themes i{display:block;height:72px;border-radius:6px;margin-bottom:7px;color:white;font:700 22px/72px serif;text-align:center}
+#numbers,#slots{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;max-width:525px;margin:16px 0}
+#numbers button,#slots button{width:100%;max-width:54px;aspect-ratio:1;margin:0;padding:0;border-radius:50%;font:bold 17px Arial;background:var(--wave);color:white;border:2px solid white;position:relative}
+#numbers button.chosen{outline:2px solid #1a202a}#numbers button.chosen:after{content:attr(data-n);font:11px/17px Arial;background:#20242f;color:white;position:absolute;right:-4px;top:-4px;width:17px;border-radius:50%}
+#slots button{background:var(--wave,#ecf0f5);color:white}#slots button:empty:before{content:'—';color:#82848b}#slots button:last-child{outline:2px solid #ffbc00}
+.stat{font-size:17px;line-height:2.2;color:#60646b;overflow-wrap:anywhere}.stat b{color:#232730}
+#msg{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;background:#1b232e;color:white;border-radius:12px;padding:13px 18px;max-width:90vw;z-index:5}
+#msg:empty{display:none}
+.item{border-top:1px solid #edf0f5;padding:12px 0;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.item small{margin-right:auto;color:#606674}.item b{font-size:14px}.item button{padding:6px 8px;font-size:13px}
+#menu{display:none}
+@media(max-width:760px){main{margin:0;padding:18px 12px}aside{display:none;z-index:4}aside.open{display:block}section{padding:16px}#menu{display:block;float:right;margin-top:0}h1{font-size:24px}.themes,.grid{grid-template-columns:1fr 1fr}#numbers,#slots{gap:5px}#numbers button,#slots button{font-size:15px}}
+</style>
+<form id="login"><h2>49图库 · 管理控制台</h2><p>使用本服务器的管理密钥登录</p><input required type="password" id="key" placeholder="请输入管理密钥" autocomplete="current-password"><button>进入后台</button></form>
+<div id="app" hidden>
+<aside><strong>49图库　管理后台</strong>
+<small>📊 仪表盘</small><button>📊　控制台</button>
+<small>⚙ 系统设置</small><button>🎨　系统设置</button>
+<small>🎲 开奖管理</small><button>🕘　彩种名称 / 开奖时间</button><button>🎱　预设号码与手动录入</button><button>🔄　同步管理</button><button>📜　历史开奖记录</button>
+<small>📁 内容管理</small><button>🎯　首页资料</button><a href="/" target="_blank">↗　查看首页</a><a id="logout" href="/admin">⏻　退出登录</a></aside>
+<main>
+<button id="menu">☰ 菜单</button><h1>控制台</h1><p>欢迎回来，管理员　·　<span id="time"></span></p>
+<div class="tab">
+<section><h2>📊 系统统计</h2><div class="stat" id="counts"></div></section>
+<section><h2>开奖计划</h2><div class="stat pending"></div><button class="primary" onclick="go(3)">管理号码</button> <button onclick="go(2)">调整时间</button></section>
+</div>
+<div class="tab" hidden><section><h2>首页风格</h2><div class="themes"></div><p>点击选择主题，可先预览再保存。</p><a id="preview" target="_blank">预览所选风格 ↗</a></section>
+<section><h2>控制台风格</h2><select id="adminTheme"><option value="gold">经典黑金</option><option value="blue">午夜蓝</option><option value="light">浅色青绿</option></select><label>顶部公告<textarea id="notice" maxlength="250" rows="3"></textarea></label><button class="primary" id="saveStyle">保存风格与公告</button></section></div>
+<div class="tab" hidden><section><h2>彩种名称与开奖时间</h2>
+<label>第一个彩种名称<input id="name" maxlength="12"></label><div class="grid"><label>每日开奖时间（北京时间）<input id="clock" type="time"></label><label>演示时长（30–45 秒）<input id="seconds" type="number" min="30" max="45" step="1"></label></div>
+<p>修改时间会同步调整尚未开始的预设。每期需单独设置号码，无预设时不会自动生成结果。其余三个彩种按各自接口同步。</p>
+<button class="primary" id="saveTime">保存时间设置</button></section></div>
+<div class="tab" hidden>
+<section><h2>下一期预设</h2><div class="pending stat"></div><div id="modify"><button id="edit">编辑预设</button><button class="bad" id="cancel">取消预设</button></div></section>
+<section><h2 id="pickTitle">设置开奖号码</h2>
+<label>发布方式<select id="method"><option value="plan">定时逐球演示</option><option value="0">新新彩 · 补录已开奖历史</option><option value="3">老澳门 · 手动录入</option></select></label>
+<div class="grid"><label>期号<input id="issue" inputmode="numeric" maxlength="12"></label><label>开奖日期<input type="date" id="day"></label></div>
+<p id="hint"></p>
+<div id="slots"></div><p id="zodiac"></p><p>按顺序选择 6 个正码和 1 个特码。金框为特码，点击已选号码可移除。</p>
+<div id="numbers"></div><p><span style="color:#d92736">● 红波</span>　<span style="color:#186be4">● 蓝波</span>　<span style="color:#008c5e">● 绿波</span></p>
+<button id="rehearse">预演动画</button><button class="primary" id="publish">保存预设</button><button onclick="pick=[];board()">清空重选</button>
+</section></div>
+<div class="tab" hidden><section><h2>自动采集状态</h2><div id="sync"></div><button onclick="reload()">刷新状态</button></section></div>
+<div class="tab" hidden><section><h2>历史开奖记录</h2><div class="grid"><select id="game"></select><input id="search" placeholder="搜索期号或日期"></div><div id="records"></div><button id="more">加载更多</button></section></div>
+<div class="tab" hidden><section><h2>首页资料管理</h2><p>每行一条，用「标题 | 内容或网址」填写。清空后恢复默认栏目。</p><label>内幕资料<textarea rows="6"></textarea></label><label>图库论坛推荐<textarea rows="6"></textarea></label><label>资料库<textarea rows="6"></textarea></label><button id="saveInfo" class="primary">保存首页资料</button></section></div>
+</main></div><div id="msg" role="status"></div>
+<dialog id="demo" style="border:none;margin:auto;border-radius:14px;width:min(94%,550px);padding:20px"><h2>预设演示 · 仅本机预览</h2><div id="sim" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px"></div><p id="progress"></p><form method="dialog"><button>关闭预演</button></form></dialog>
+<style>#sim b{aspect-ratio:1;display:grid;place-items:center;background:#e3e7ed;color:white;border-radius:50%;font:bold clamp(15px,4vw,21px) Arial}#sim b:last-child{outline:2px solid gold}#sim .turn{animation:turn .25s linear infinite}@keyframes turn{from{transform:rotateX(-90deg)}to{transform:rotateX(90deg)}}#demo::backdrop{background:#0007}#demo button{padding:8px 14px;border:0;border-radius:8px}</style>
+<script>
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],pad=n=>String(n).padStart(2,'0')
+let key='',state,theme,pick=[],offset=0,tab=0,max=25,timer
+const themes=[['mint','简约翠绿','#00b786,#176e48'],['classic','经典酒红','#7a2735,#c47b32'],['spring','新春红金','#b70408,#ff9f25'],['night','深夜星空','#08152e,#6961ef'],['jade','青瓷水墨','#94b5ad,#115652']]
+const EAST8=8*3600000
+const eastDate=ms=>new Date(ms+EAST8)
+const dateInChina=ms=>eastDate(ms).toISOString().slice(0,10)
+// Hong Kong Observatory, Gregorian-Lunar Calendar Conversion Tables, 2024–2040
+const springDates={"2024": "2024-02-10", "2025": "2025-01-29", "2026": "2026-02-17", "2027": "2027-02-06", "2028": "2028-01-26", "2029": "2029-02-13", "2030": "2030-02-03", "2031": "2031-01-23", "2032": "2032-02-11", "2033": "2033-01-31", "2034": "2034-02-19", "2035": "2035-02-08", "2036": "2036-01-28", "2037": "2037-02-15", "2038": "2038-02-04", "2039": "2039-01-24", "2040": "2040-02-12"}
+const years=new Map()
+function lunarYear(date){
+ const iso=typeof date==='string'?date:date.toISOString().slice(0,10)
+ const gy=Number(iso.slice(0,4))
+ if(springDates[gy])return iso<springDates[gy]?gy-1:gy
+ if(!years.has(iso)){
+  const lunarYearFormat=new Intl.DateTimeFormat('en-u-ca-chinese',{year:'numeric',timeZone:'Etc/GMT-8'})
+  const instant=new Date(iso+'T00:00:00+08:00')
+  const y=lunarYearFormat.formatToParts(instant).find(p=>p.type==='relatedYear')
+  if(!y)throw Error('浏览器不支持农历，请更新浏览器')
+  years.set(iso,Number(y.value))
+ }
+ return years.get(iso)
+}
+function animal(n,date){return '鼠牛虎兔龙蛇马羊猴鸡狗猪'[(lunarYear(date)-3-n)%12]}
+const stamp=ms=>eastDate(ms).toISOString().slice(0,19).replace('T',' ')
+const names=()=>[state.settings.name,'新澳门','香港彩','老澳门']
+function say(s){$('#msg').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('#msg').textContent='',4300)}
+function go(i){tab=i;all('.tab').forEach((x,n)=>x.hidden=n!==i);all('aside button').forEach((x,n)=>x.classList.toggle('on',n===i));$('h1').textContent=all('aside button')[i].textContent.slice(2).trim();$('aside').classList.remove('open');window.scrollTo(0,0)}
+all('aside button').forEach((b,i)=>b.onclick=()=>go(i))
+$('#menu').onclick=()=>$('aside').classList.toggle('open')
+async function send(data){
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Key':key},body:JSON.stringify(data)})
+ if(!r.ok)throw Error(r.status===403?'密钥错误，请使用正式服务器的管理密钥':r.status===400?'请检查期号、日期、时间和号码。预设必须晚于当前时间及已有开奖记录，开始后不可修改。':'服务异常，请检查后端')
+ state=await r.json();offset=state.now*1000-Date.now()
+}
+$('#login').onsubmit=async e=>{
+ e.preventDefault();key=$('#key').value.trim()
+ try{await send({action:'read'});$('#key').value='';$('#login').hidden=true;$('#app').hidden=false;fill();go(0)}catch(err){say(err.message)}
+}
+async function reload(){try{await send({action:'read'});summary()}catch(e){say(e.message)}}
+async function write(obj){
+ try{await send(obj);summary();say('保存成功');return true}catch(e){say(e.message);return false}
+}
+function choose(v){theme=v;$('#preview').href='/?preview='+v;all('.themes button').forEach((b,i)=>b.classList.toggle('picked',v===themes[i][0]))}
+for(const [id,title,colors] of themes){
+ const b=document.createElement('button');b.innerHTML='<i style="background:linear-gradient(135deg,'+colors+')">49</i>'+title;b.onclick=()=>choose(id);$('.themes').append(b)
+}
+function fill(){
+ const c=state.settings;choose(c.theme);document.body.className=$('#adminTheme').value=c.admin
+ for(const f of ['name','notice','clock','seconds'])$('#'+f).value=c[f]
+ all('.tab:last-child textarea').forEach((a,i)=>a.value=state.info[i])
+ summary();resetPick()
+}
+function tick(){
+ if(!state)return
+ let now=Date.now()+offset;$('#time').textContent=stamp(now)+' 北京时间'
+ const p=state.pending
+ for(const box of all('.pending'))box.textContent=p?'第 '+p.id+' 期 · '+stamp(p.start*1000)+' · '+p.seconds+' 秒 · '+p.a.map(pad).join(' ')+' · '+(now<p.start*1000?'待开始':'公布中'):'暂无预设 · 每日 '+state.settings.clock+' · '+state.settings.seconds+' 秒'
+ $('#modify').hidden=!p||now>=p.start*1000
+}
+setInterval(tick,500);setInterval(()=>{if(state)reload()},15000)
+function summary(){
+ tick()
+ let c=state.settings
+ $('#counts').innerText='开奖记录：'+state.rows.flat().length+' 条\n'+c.name+'：'+state.rows[0].length+' 期\n最新开奖期号：'+(state.rows[0][0]?.id||'—')+'\n首页风格：'+themes.find(t=>t[0]===c.theme)[1]
+ $('#sync').innerText=names().slice(1).map((name,i)=>{let s=state.status[i+1];return name+' · '+(s?.ok?'正常':'等待重试')+' · '+(s?.stamp?stamp(s.stamp):'暂无记录')}).join('\n\n')
+ let i=$('#game').selectedIndex;$('#game').replaceChildren(...names().map((n,k)=>new Option(n,k)));$('#game').selectedIndex=Math.max(i,0)
+ list()
+}
+$('#adminTheme').onchange=e=>document.body.className=e.target.value
+$('#saveStyle').onclick=()=>write({action:'settings',settings:{...state.settings,theme,admin:$('#adminTheme').value,notice:$('#notice').value.trim()}})
+$('#saveTime').onclick=async()=>{if(await write({action:'settings',settings:{...state.settings,name:$('#name').value.trim(),clock:$('#clock').value,seconds:+$('#seconds').value}}))resetPick()}
+$('#saveInfo').onclick=()=>write({info:all('.tab:last-child textarea').map(t=>t.value)})
+function wave(n){return [1,2,7,8,12,13,18,19,23,24,29,30,34,35,40,45,46].includes(n)?'#db2338':[3,4,9,10,14,15,20,25,26,31,36,37,41,42,47,48].includes(n)?'#186be4':'#008c5e'}
+function board(){
+ const date=$('#day').value||dateInChina(Date.now()+offset)
+ $('#zodiac').textContent=lunarYear(date)+' '+animal(1,date)+'年 · '+(pick.length?pick.map(n=>pad(n)+animal(n,date)).join('　'):'按所选开奖日期显示生肖')
+ for(const target of ['slots','numbers']){
+ const box=$('#'+target);box.replaceChildren()
+ for(let i=0;i<(target==='slots'?7:49);i++){
+ const n=target==='slots'?pick[i]:i+1,b=document.createElement('button')
+ if(n){
+ b.style.setProperty('--wave',wave(n));b.textContent=pad(n)
+ b.title=pad(n)+' · '+animal(n,$('#day').value||dateInChina(Date.now()+offset))+' · '+({'#db2338':'红波','#186be4':'蓝波','#008c5e':'绿波'})[wave(n)]
+ if(target==='numbers'&&pick.includes(n)){b.className='chosen';b.dataset.n=pick.indexOf(n)+1}
+ b.onclick=()=>{if(pick.includes(n))pick=pick.filter(x=>x!==n);else if(pick.length<7)pick.push(n);else return say('请先移除需要替换的号码');board()}
+ }else b.disabled=true
+ box.append(b)
+ }
+ }
+}
+function resetPick(){
+ let plan=$('#method').value==='plan',now=Date.now()+offset,date=stamp(now).slice(0,10)
+ if(plan&&(stamp(now).slice(11,16)>=state.settings.clock||state.rows[0][0]?.date===date))date=stamp(now+86400000).slice(0,10)
+ $('#day').value=date;autoIssue();pick=[];board()
+ $('#hint').textContent=plan?'北京时间 '+state.settings.clock+' 开始，'+state.settings.seconds+' 秒内依次公布。保存后仅后台可见完整号码。':'确认后立即公开，不播放动画。'
+ $('#publish').textContent=plan?'保存预设':'立即录入'
+}
+function autoIssue(){let d=$('#day').value;if(d)$('#issue').value=d.slice(0,4)+String(1+(Date.parse(d)-Date.parse(d.slice(0,4)+'-01-01'))/86400000).padStart(3,'0')}
+$('#day').onchange=()=>{autoIssue();board()};$('#method').onchange=resetPick
+function edit(r,m){$('#method').value=m;resetPick();$('#day').value=r.date;$('#issue').value=r.id;pick=r.a.slice();board();go(3)}
+$('#edit').onclick=()=>edit(state.pending,'plan')
+$('#cancel').onclick=async()=>{if(confirm('取消当前预设？')&&await write({action:'cancel'}))resetPick()}
+$('#publish').onclick=async()=>{
+ const method=$('#method').value,date=$('#day').value,plan=method==='plan'
+ let id=$('#issue').value.trim()
+ if(!date||!/^\d{1,12}$/.test(id)||pick.length!==7)return say('请填写期号、日期并选满七个号码')
+ if(id.length<=3)id=date.slice(0,4)+id.padStart(3,'0')
+ if(!confirm((plan?(state.pending?'替换已有预设':'保存定时预设'):'立即公开或覆盖本期')+'？\n'+id+' · '+date+'\n'+pick.map(pad).join(' ')))return
+ if(!plan)$('#game').value=method
+ if(await write({...(plan?{action:'schedule'}:{i:+method}),date,id,a:pick})){resetPick();go(plan?0:5)}
+}
+function list(){
+ const i=+$('#game').value,q=$('#search').value.trim(),rows=state.rows[i].filter(r=>r.id.includes(q)||r.date.includes(q))
+ $('#records').replaceChildren();$('#more').hidden=rows.length<=max
+ for(const r of rows.slice(0,max)){
+ let el=document.createElement('div');el.className='item'
+ let title=document.createElement('small');title.textContent=r.date+' · '+r.id+(r.preset?' 预设演示':'');el.append(title)
+ let b=document.createElement('b');b.textContent=r.a.map(pad).join(' ');el.append(b)
+ if(i===0||i===3){
+ for(const label of ['编辑','删除']){
+ let btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{if(label==='编辑')edit(r,String(i));else if(confirm('删除第 '+r.id+' 期？'))write({i,id:r.id,delete:true})};el.append(btn)}
+ }
+ $('#records').append(el)
+ }
+ if(!rows.length)$('#records').textContent='暂无记录'
+}
+$('#game').onchange=$('#search').oninput=()=>{max=25;list()}
+$('#more').onclick=()=>{max+=25;list()}
+$('#rehearse').onclick=()=>{
+ if(pick.length!==7)return say('请先选满七个号码')
+ const a=pick.slice(),duration=state.settings.seconds,start=performance.now()
+ $('#sim').innerHTML='<b></b>'.repeat(7);$('#demo').showModal()
+ const run=setInterval(()=>{
+ const elapsed=(performance.now()-start)/1000,n=Math.min(7,Math.floor(elapsed*7/duration))
+ all('#sim b').forEach((b,i)=>{
+ let num=i<n?a[i]:i===n?Math.floor(elapsed*10)%49+1:0
+ b.textContent=num?pad(num):'—';b.style.background=num?wave(num):'';b.className=i===n?'turn':''})
+ $('#progress').textContent=n===7?'预演结束，未发布任何数据':'已停球 '+n+' / 7 · 共 '+duration+' 秒'
+ if(n===7)clearInterval(run)
+ },75)
+ $('#demo').onclose=()=>clearInterval(run)
+}
+</script></html>

@@ -1,0 +1,24 @@
+[Unit]
+Description=49tuku.ink Python API and draw collector
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=tuku49
+Environment=TZ=UTC-8
+WorkingDirectory=/home/wwwroot/49tuku
+ExecStart=/usr/bin/python3 -u -B /home/wwwroot/49tuku/server.py
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/wwwroot/49tuku
+ReadOnlyPaths=/home/wwwroot/49tuku/site
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

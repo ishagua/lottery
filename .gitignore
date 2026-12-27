@@ -1,0 +1,10 @@
+admin-key.txt
+records.json
+records.tmp
+*.log
+*.key
+*.pem
+.env*
+__pycache__/
+*.pyc
+.venv/
