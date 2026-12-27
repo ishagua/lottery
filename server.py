@@ -17,10 +17,13 @@ lock=threading.Lock()
 for row in state['rows'][3]:
     if len(row['id'])<=3:row['id']=row['date'][:4]+row['id'].zfill(3)
 state['status'].pop('3',None)
+revision=time.time_ns()
 def save():
+    global revision
     tmp=file.with_suffix('.tmp')
     tmp.write_text(json.dumps(state,ensure_ascii=False))
     tmp.replace(file)
+    revision=time.time_ns()
 def record(i,id,date,a,auto=False):
     if i==0 and re.fullmatch('[0-9]{1,3}',id):
         id=date[:4]+id.zfill(3)
@@ -85,7 +88,59 @@ def require(valid):
     if not valid:raise ValueError()
 def start(date,cfg):
     return int(datetime.datetime.strptime(date+' '+cfg['clock'],'%Y-%m-%d %H:%M').replace(tzinfo=CST).timestamp())
+# One public, date-bound set of suggestions per Beijing calendar day.
+def recommendations(now):
+    today=datetime.datetime.fromtimestamp(now,CST).date()
+    date=today.isoformat()
+    archive=state.setdefault('suggestions',{})
+    if date not in archive:
+        records=state['rows'][0]
+        job=state.get('pending')
+        planned=job if job and job['date']==date else None
+        cutoff=planned['start'] if planned else start(date,state['settings'])
+        already_drawn=any(row['date']==date for row in records)
+        if already_drawn or (now>=cutoff and not (now-cutoff<1 and planned)):
+            archive[date]=None
+        else:
+            rng=secrets.SystemRandom()
+            signs='鼠牛虎兔龙蛇马羊猴鸡狗猪'
+            archive[date]=dict(date=date,created=now,
+                animals=[rng.sample(signs,n) for n in (3,5,6,9)],
+                numbers=[sorted(rng.sample(range(1,50),n)) for n in (8,9,12,18,24)])
+        save()
+    return archive
+
+def report(now):
+    today=datetime.datetime.fromtimestamp(now,CST).date()
+    archive=recommendations(now)
+    def one(day):
+        date=day.isoformat()
+        actual=next((r for r in state['rows'][0] if r['date']==date),None)
+        job=state.get('pending')
+        source=actual or (job if job and job['date']==date else None)
+        issue=source['id'] if source else day.strftime('%Y%j')
+        return dict(date=date,id=issue,picks=archive.get(date),
+                    result=actual['a'][-1] if actual else None,
+                    preset=bool(actual and actual.get('preset')))
+    dates=list(dict.fromkeys(row['date'] for row in state['rows'][0] if row['date']<today.isoformat()))[:5]
+    recent=[one(datetime.date.fromisoformat(date)) for date in dates]
+    return dict(today=one(today),previous=recent[0] if recent else one(today-datetime.timedelta(days=1)),recent=recent)
+
+def save_links(lines):
+    from urllib.parse import urlsplit
+    require(isinstance(lines,str) and len(lines)<=40000)
+    for line in lines.splitlines():
+        if not line.strip():continue
+        title,sep,url=line.partition('|')
+        url=url.strip()
+        parsed=urlsplit(url)
+        require(sep and 0<len(title.strip())<=80 and parsed.scheme in ('http','https')
+                and parsed.hostname and not parsed.username and not parsed.password
+                and not any(c.isspace() for c in url))
+    state['info'][1]=lines
+
 def advance(now):
+    recommendations(now)
     job=state.get('pending')
     if job and now>=job['start']+job['seconds']:
         record(0,job['id'],job['date'],job['a'])
@@ -94,8 +149,8 @@ def advance(now):
         save()
 def public(now,light=False):
     advance(now)
-    res=dict(now=now,timezone="UTC+08:00",settings=state['settings'],live=None,last=state['rows'][0][0]['id'] if state['rows'][0] else '')
-    if not light:res.update(rows=state['rows'],info=state['info'],status=state['status'])
+    res=dict(now=now,revision=str(revision),timezone="UTC+08:00",settings=state['settings'],live=None,last=state['rows'][0][0]['id'] if state['rows'][0] else '')
+    if not light:res.update(rows=state['rows'],info=state['info'],status=state['status'],reports=report(now))
     job=state.get('pending')
     if job:
         count=max(0,int((now-job['start'])*7/job['seconds']))
@@ -130,6 +185,8 @@ def process(data,now):
     elif action=='cancel':
         require(job and job['start']>now)
         state.pop('pending')
+    elif action=='links':
+        save_links(data['links'])
     elif 'info' in data:
         a=data['info']
         require(type(a)==list and len(a)==3 and all(type(x)==str for x in a))
@@ -195,6 +252,7 @@ def import_history():
 
 if __name__=='__main__':
     import_history()
+    recommendations(time.time())
     threading.Thread(target=ticker,daemon=True).start()
     for i in (1,2,3):threading.Thread(target=poll,args=(i,),daemon=True).start()
     ThreadingHTTPServer(('',3000),Handler).serve_forever()
