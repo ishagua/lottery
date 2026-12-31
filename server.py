@@ -276,14 +276,66 @@ from contextlib import contextmanager
 SITE=ContextVar('site',default=0)
 THEMES=('classic','mint','spring','night','jade')
 MAIN_HOST='49tuku.ink'
-SITE_RATES=(80,40,50,60)
+SITE_RATES=(80,50,60,70)
+import random
+THEME_STYLE={'mint':'朴素','jade':'朴素','classic':'混合型','spring':'华丽','night':'华丽'}
+PLAIN={'art':(0,1,3,5,10,11,13,14,15),'animals':(0,1,2,3),
+       'numbers':(0,1,2,3,4),'traits':(1,2,4,5,6,7,9)}
+GROUPS={**{k:len(v) for k,v in SIZES.items()},'art':16}
+COLUMN_STYLE={k+str(j):('朴素' if j in PLAIN[k] else '华丽')
+              for k,n in GROUPS.items() for j in range(n)}
+
+def matched(profile,theme):
+    # Deterministic priority sampling without replacement, stratified by group.
+    seed=profile.get('matchSeed') or ','.join(profile.get('defaultColumns',profile['columns']))
+    rng=random.Random(str(profile['rate'])+theme+seed)
+    rate=profile['rate']
+    quota={k:n*rate//100 for k,n in GROUPS.items()}
+    extra=(len(COLUMN_STYLE)*rate+50)//100-sum(quota.values())
+    for k in sorted(GROUPS,key=lambda k:GROUPS[k]*rate%100,reverse=True)[:extra]:
+        quota[k]+=1
+    result=[]
+    mixed=THEME_STYLE[theme]=='混合型'
+    preferred='朴素' if mixed else THEME_STYLE[theme]
+    plain_extra=rng.randrange(2)
+    for k,n in GROUPS.items():
+        keys=[k+str(j) for j in range(n)]
+        rng.shuffle(keys)
+        same=[col for col in keys if COLUMN_STYLE[col]==preferred]
+        other=[col for col in keys if COLUMN_STYLE[col]!=preferred]
+        target=(quota[k]*3+2)//4
+        if mixed:
+            target=(quota[k]+plain_extra)//2
+            if quota[k]%2:plain_extra=1-plain_extra
+        count=max(quota[k]-len(other),min(len(same),target))
+        result.extend(same[:count]+other[:quota[k]-count])
+    return result
+
+def overrides(profile):
+    if 'manualColumns' in profile:return profile['manualColumns']
+    current=set(profile['columns'])
+    return {k:k in current for k in current.symmetric_difference(profile.get('defaultColumns',current))}
+
+def apply_theme(profile,theme,manual):
+    profile.setdefault('defaultColumns',profile['columns'][:])
+    base=matched(profile,theme)
+    profile.update(theme=theme,manualColumns=manual,
+                   columns=[k for k in COLUMN_STYLE if manual.get(k,k in base)])
+
 def init_sites():
-    if 'siteProfiles' in state:return
-    keys=[k+str(j) for k,v in SIZES.items() for j in range(len(v))]+['art'+str(j) for j in range(16)]
+    if 'siteProfiles' in state:
+        for p,rate in zip(state['siteProfiles'],SITE_RATES):
+            p['rate']=rate
+        return
     main=state['settings']['theme']
     themes=[main]+[v for v in THEMES if v!=main]
-    state['siteProfiles']=[dict(host=MAIN_HOST if not i else '',theme=themes[i],rate=p,
-        columns=secrets.SystemRandom().sample(keys,(len(keys)*p+50)//100)) for i,p in enumerate(SITE_RATES)]
+    profiles=[]
+    for i,p in enumerate(SITE_RATES):
+        profile=dict(host=MAIN_HOST if not i else '',rate=p,matchSeed=secrets.token_hex(12),columns=[])
+        apply_theme(profile,themes[i],{})
+        profile['defaultColumns']=profile['columns'][:]
+        profiles.append(profile)
+    state['siteProfiles']=profiles
     save()
 
 def checked_contact(contact):
@@ -306,13 +358,22 @@ def configure_sites(items):
             seen.add(host)
         profile=state['siteProfiles'][i]
         default=profile.get('defaultColumns',profile['columns'])
-        allowed={k+str(j) for k,v in SIZES.items() for j in range(len(v))}|{'art'+str(j) for j in range(16)}
+        allowed=set(COLUMN_STYLE)
         cols=item.get('columns',profile['columns'])
         require(type(cols)==list and all(type(k)==str and k in allowed for k in cols) and len(cols)==len(set(cols)))
         official=item.get('officialLinks',profile.get('officialLinks',True))
         require(type(official) is bool)
         contact=checked_contact(item['contact']) if 'contact' in item else profile.get('contact',state.get('contact',{}))
-        profiles.append(dict(profile,contact=contact,host=host,theme=theme,columns=cols,defaultColumns=default,officialLinks=official))
+        updated=dict(profile,contact=contact,host=host,defaultColumns=default,officialLinks=official)
+        manual=item.get('manualColumns',overrides(profile))
+        require(type(manual)==dict and all(k in allowed and type(v)==bool for k,v in manual.items()))
+        if theme!=profile['theme'] or item.get('rematch') is True:
+            apply_theme(updated,theme,manual)
+        else:
+            if 'manualColumns' not in item:
+                manual.update({k:k in cols for k in set(cols)^set(profile['columns'])})
+            updated.update(columns=cols,manualColumns=manual)
+        profiles.append(updated)
     state['siteProfiles']=profiles
     state['settings']['theme']=profiles[0]['theme']
 
@@ -792,7 +853,11 @@ def public(now,light=False,admin=False):
         else:
             res['forum']=res['forum'][:limit]
             res['info']=list(state['info'])
-    if admin:res['sites']=state['siteProfiles']
+    if admin:
+        res['themeStyle']=THEME_STYLE
+        res['columnStyle']=COLUMN_STYLE
+        res['sites']=[dict(p,manualColumns=overrides(p),matches={t:matched(p,t) for t in THEMES})
+                      for p in state['siteProfiles']]
     if SITE.get():
         res['settings']=dict(res['settings'],theme=state['siteProfiles'][SITE.get()]['theme'],bound=True)
     res['sections']={k:state.get('sections',{}).get(k,v) for k,v in SECTION_DEFAULTS.items()}
@@ -982,8 +1047,8 @@ def process(data,now,moderator=None):
             for child in choices[1:]:
                 if child['theme']==c['theme']:
                     require(not child['host'])
-                    child['theme']=state['settings']['theme']
-            choices[0]['theme']=c['theme']
+                    apply_theme(child,state['settings']['theme'],overrides(child))
+            apply_theme(choices[0],c['theme'],overrides(choices[0]))
         state.update(changes)
     elif action=='schedule':
         require(not job or now<job['start'])

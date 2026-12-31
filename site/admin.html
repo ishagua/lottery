@@ -84,7 +84,7 @@ main .primary,#login button{background:var(--a);color:#162333;border-color:trans
 </div>
 <div class="tab" hidden><section><h2>首页风格</h2><div class="themes"></div><p>缩略图为布局示例。选择后可预览本站数据，保存后对访客生效。</p><a id="preview" target="_blank">预览所选风格 ↗</a></section>
 <section><h2>站点与域名</h2>
-<p>四站共享开奖，资料独立生成。初始按比例抽取，可自由增减，保存后适用于各彩种，资料设置中关闭的栏目在四站隐藏。手动修改推荐只影响主站。</p>
+<p>四站共享开奖，资料独立生成。经典风格均衡混搭朴素和华丽栏目，其他主题优先同风格。换主题时保留手动增减；「按风格重新匹配」会清除本站手动选择。保存后生效，保存后适用于各彩种，资料设置中关闭的栏目在四站隐藏。手动修改推荐只影响主站。</p>
 <div id="siteProfiles"></div>
 <p>子站域名需先配置 DNS、证书与 Nginx。更换域名会沿用该站资料。切换风格可在这里一次保存四站。</p>
 <button id="saveSites">保存站点设置</button></section>
@@ -280,7 +280,7 @@ function fillSites(){
 
   const input=box.querySelector('input'),select=box.querySelector('select')
   input.value=s.host;input.readOnly=!i
-  for(const [id,title] of themes)select.add(new Option(title,id))
+  for(const [id,title] of themes)select.add(new Option(title+" · "+state.themeStyle[id],id))
   select.value=s.theme
   const footer=document.createElement('label')
   footer.style.cssText='display:flex;align-items:center;gap:10px;cursor:pointer;margin:16px 0'
@@ -292,21 +292,44 @@ function fillSites(){
   support.innerHTML='<summary style="cursor:pointer">本站客服联系方式</summary><div class="grid"><label>微信<input data-help="wechat" maxlength="64"></label><label>QQ<input data-help="qq" maxlength="32"></label></div><label>其他联系方式或服务时间<textarea rows="2" data-help="other" maxlength="160"></textarea></label><p>仅在本站的悬浮客服窗口公开，留空的项目不显示。</p>'
   for(const field of support.querySelectorAll('[data-help]'))field.defaultValue=field.value=(s.contact??state.contact)?.[field.dataset.help]||''
   area.before(footer,support)
-  const update=()=>box.querySelector('b').textContent=(i?'子站 '+i:'主站')+' · 默认 '+s.rate+'% · 已选 '+checks.filter(c=>c.checked).length+' / 47 栏'
+  box.manual={...s.manualColumns}
+  box.rematch=false
+  const update=()=>{
+   const style=state.themeStyle[select.value],chosen=checks.filter(c=>c.checked)
+   const plain=chosen.filter(c=>state.columnStyle[c.value]==='朴素').length
+   box.querySelector('b').textContent=(i?'子站 '+i:'主站')+' · 默认 '+s.rate+'% · 已选 '+chosen.length+' / '+checks.length+' 栏 · '+style+' · 朴素 '+plain+' / 华丽 '+(chosen.length-plain)
+  }
+  const match=()=>{
+   const base=select.value===s.theme&&!box.rematch?s.columns:s.matches[select.value]
+   checks.forEach(c=>c.checked=box.manual[c.value]??base.includes(c.value))
+   update()
+  }
+  select.onchange=match
   const tools=area.querySelector('p')
-  for(const [text,fn] of [['全选',()=>true],['清空',()=>false],['恢复初始抽取',c=>(s.defaultColumns||s.columns).includes(c.value)]]){
+  for(const [text,fn] of [['按风格重新匹配',null],['全选',()=>true],['清空',()=>false],['恢复初始抽取',c=>(s.defaultColumns||s.columns).includes(c.value)]]){
    const b=document.createElement('button');b.type='button';b.textContent=text;b.style.marginRight='8px'
-   b.onclick=()=>{checks.forEach(c=>c.checked=fn(c));update()};tools.append(b)
+   b.onclick=()=>{
+    if(!fn){
+     if(!confirm('清除本站手动增减，按当前风格和默认比例重新匹配？保存站点设置后生效。'))return
+     box.manual={};box.rematch=true
+    }else{
+     box.manual=Object.fromEntries(checks.map(c=>[c.value,fn(c)]))
+    }
+    match()
+   };tools.append(b)
   }
   for(const [key,title] of Object.entries({art:'图文资料',animals:'生肖推荐',numbers:'号码推荐',traits:'综合资料'})){
    const h=document.createElement('h3'),grid=document.createElement('div')
    h.textContent=title;grid.className='grid';area.append(h,grid)
    siteNames[key].forEach((name,j)=>{
     const label=document.createElement('label'),c=document.createElement('input')
-    c.type='checkbox';c.value=key+j;c.checked=s.columns.includes(c.value);c.onchange=update
+    c.type='checkbox';c.value=key+j;c.checked=s.columns.includes(c.value);c.onchange=()=>{box.manual[c.value]=c.checked;update()}
     c.style.cssText='width:18px;height:18px;margin:0 8px 0 0'
     label.style.cssText='display:flex;align-items:center;margin:0;font-size:15px;cursor:pointer'
-    label.append(c,name);grid.append(label);checks.push(c)
+    const tag=document.createElement('small')
+    tag.textContent=state.columnStyle[c.value]
+    tag.style.cssText='margin-left:6px;white-space:nowrap;font-size:12px;color:'+(tag.textContent==='朴素'?'#166859':'#a44b14')
+    label.append(c,name,tag);grid.append(label);checks.push(c)
    })
   }
   update()
@@ -314,7 +337,7 @@ function fillSites(){
  })
 }
 $('#saveSites').onclick=async()=>{
- const sites=Array.from($('#siteProfiles').children,box=>({host:box.querySelector('input').value.trim().toLowerCase().replace(/\.$/,''),theme:box.querySelector('select').value,contact:Object.fromEntries(Array.from(box.querySelectorAll('[data-help]'),f=>[f.dataset.help,f.value.trim()])),officialLinks:box.querySelector('.officialToggle').checked,columns:Array.from(box.querySelectorAll('details input:checked'),c=>c.value)}))
+ const sites=Array.from($('#siteProfiles').children,box=>({manualColumns:box.manual,rematch:box.rematch,host:box.querySelector('input').value.trim().toLowerCase().replace(/\.$/,''),theme:box.querySelector('select').value,contact:Object.fromEntries(Array.from(box.querySelectorAll('[data-help]'),f=>[f.dataset.help,f.value.trim()])),officialLinks:box.querySelector('.officialToggle').checked,columns:Array.from(box.querySelectorAll('details input:checked'),c=>c.value)}))
  // Do not overwrite another operator's contact changes when saving a theme.
  Array.from($('#siteProfiles').children).forEach((box,i)=>{
   if(Array.from(box.querySelectorAll('[data-help]')).every(f=>f.value===f.defaultValue))delete sites[i].contact
