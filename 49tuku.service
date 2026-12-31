@@ -1,5 +1,5 @@
 [Unit]
-Description=49tuku v2.0 Python API and draw collector
+Description=49tuku v2.3 Python API and draw collector
 Wants=network-online.target
 After=network-online.target
 

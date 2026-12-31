@@ -1,4 +1,4 @@
-# 49图库 v2.0 部署手册
+# 49图库 v2.3 部署手册
 
 默认安装目录为 `/home/wwwroot/49tuku`。建议在全新服务器使用方式一。需要逐步检查 Nginx、证书、防火墙时使用方式二。两种方式任选其一。已有网站请先看第六节。
 
@@ -41,8 +41,8 @@ apt-get update
 
 ```bash
 cd /root
-base=https://raw.githubusercontent.com/ishagua/lottery/master/dist
-curl -fLO "$base/49tuku-v2.0.zip"
+base=https://github.com/ishagua/lottery/releases/download/v2.3
+curl -fLO "$base/49tuku-v2.3.zip"
 curl -fLO "$base/SHA256SUMS"
 sha256sum -c SHA256SUMS
 ```
@@ -50,13 +50,13 @@ sha256sum -c SHA256SUMS
 校验成功后可先预检。预检会询问四个域名并检查解析和程序，不写入部署目录，不能验证外网可达性。
 
 ```bash
-CHECK_ONLY=1 python3 /root/49tuku-v2.0.zip
+CHECK_ONLY=1 python3 /root/49tuku-v2.3.zip
 ```
 
 正式安装时再次输入域名。也可以跳过预检直接执行。
 
 ```bash
-python3 /root/49tuku-v2.0.zip
+python3 /root/49tuku-v2.3.zip
 ```
 
 ### 从 Git 源码一键部署
@@ -64,7 +64,7 @@ python3 /root/49tuku-v2.0.zip
 如果已使用发布包，请跳过此处。脚本会从源码打包并运行同一安装程序。
 
 ```bash
-git clone --branch v2.0 --depth 1 https://github.com/ishagua/lottery.git /root/lottery-v2
+git clone --branch v2.3 --depth 1 https://github.com/ishagua/lottery.git /root/lottery-v2
 cd /root/lottery-v2
 bash install-49tuku.sh
 ```
@@ -82,7 +82,7 @@ bash install-49tuku.sh
 ```bash
 set -e
 apt-get install -y nginx certbot nftables
-git clone --branch v2.0 --depth 1 https://github.com/ishagua/lottery.git /root/lottery-v2
+git clone --branch v2.3 --depth 1 https://github.com/ishagua/lottery.git /root/lottery-v2
 cd /root/lottery-v2
 APP=/home/wwwroot/49tuku
 CFG=/root/49tuku-config

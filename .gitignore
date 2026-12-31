@@ -13,3 +13,5 @@ draws.sqlite3*
 *.zip
 *.bak
 /SHA256SUMS
+
+/history-backups/

@@ -68,6 +68,34 @@ main .primary,#login button{background:var(--a);color:#162333;border-color:trans
 }
 @media(max-width:1079px){#drawSide{padding:12px}.miniBalls b{font-size:13px}#presetForm .grid{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}}
 #presetForm .grid label{min-width:0}
+
+#sites97{background:#f2f5fa;color:#192f50;padding:clamp(8px,1.3vw,20px);max-width:1070px;container-type:inline-size}
+#sites97 h2{border:0;padding:0;font-size:23px}
+#sites97 button{font-weight:500;margin:0;padding:9px;min-width:0;width:auto}
+#tabs97,.pair97,.edit97{display:grid;gap:12px}
+#tabs97{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px}
+#tabs97 button{text-align:left;padding:13px 15px;overflow-wrap:anywhere}
+#sites97 small{color:#60728c;font-size:13px}
+#tabs97 strong{display:block;font-size:18px}
+#tabs97 [aria-pressed=true],#sites97 button:hover{background:#e8f1ff;border-color:#276ae2;color:#195bc1}
+.pair97{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:start}
+.pair97>div{background:white;border:1px solid #dde5ee;border-radius:15px;padding:20px;min-width:0}
+#sites97 h3{margin:0 0 15px;font-size:18px}
+.edit97{grid-template-columns:minmax(0,1fr) auto;align-items:end;margin-bottom:14px}
+#sites97 label{font-weight:400}
+#sites97 input:not([type=checkbox]),#sites97 select{margin:6px 0 0;padding:9px;border-color:#d3deec;height:44px}
+#sites97 input[type=checkbox]{accent-color:#216ae2!important}
+#sites97 progress{width:100%;accent-color:#206ce2}
+#sites97 summary{cursor:pointer;padding:9px 0;border-top:1px solid #e3eaf3}
+#sites97 summary small{float:right}
+#sites97 p{font-size:13px;color:#60728c;margin:8px 0 14px}
+#sites97 p:empty{display:none}
+#sites97 .counts97 b{font-size:22px;color:#185bcc}
+#sites97 .heading97{color:white;text-align:center;padding:11px;border-radius:9px;font-weight:bold;overflow-wrap:anywhere}
+#sites97 .art97{background:#fff7e6;border:1px solid #efdcb7;border-radius:8px;margin:6px 0;padding:7px 10px;font-size:14px;color:#79511c}
+#sites97 .tools97{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#sites97 .tools97 button{font-size:13px;padding:7px}
+@container(max-width:740px){.pair97{grid-template-columns:100%}#tabs97{grid-template-columns:repeat(2,minmax(0,1fr))}.pair97>div{padding:12px}#tabs97 button{padding:9px}#sites97 .edit97{gap:5px;font-size:14px}}
 </style>
 <form id="login"><h2>49图库 · 管理控制台</h2><p>管理员使用原密钥，版主请填写账号和专属密钥</p><input id="loginName" autocomplete="username" maxlength="32" placeholder="版主账号（管理员留空）"><input required type="password" id="key" placeholder="请输入登录密钥" autocomplete="current-password"><button>进入后台</button></form>
 <div id="app" hidden>
@@ -83,11 +111,13 @@ main .primary,#login button{background:var(--a);color:#162333;border-color:trans
 <section><h2>开奖计划</h2><div class="stat pending"></div><button class="primary" onclick="go(3)">管理号码</button> <button onclick="go(2)">调整时间</button></section>
 </div>
 <div class="tab" hidden><section><h2>首页风格</h2><div class="themes"></div><p>缩略图为布局示例。选择后可预览本站数据，保存后对访客生效。</p><a id="preview" target="_blank">预览所选风格 ↗</a></section>
-<section><h2>站点与域名</h2>
-<p>四站共享开奖，资料独立生成。经典风格均衡混搭朴素和华丽栏目，其他主题优先同风格。换主题时保留手动增减；「按风格重新匹配」会清除本站手动选择。保存后生效，保存后适用于各彩种，资料设置中关闭的栏目在四站隐藏。手动修改推荐只影响主站。</p>
+<section id="sites97"><h2>站点与域名</h2>
+<div id="tabs97"></div>
+<button type="button" id="nameAll101">四站按首图取名</button>
+<p>按首页彩种顺序取首个已选且开启的图文栏目名。重名加序号，无图文则保留原名。保存站点设置后生效，不随栏目变化。</p>
 <div id="siteProfiles"></div>
 <p>子站域名需先配置 DNS、证书与 Nginx。更换域名会沿用该站资料。切换风格可在这里一次保存四站。</p>
-<button id="saveSites">保存站点设置</button></section>
+<button class="primary" id="saveSites">保存站点设置</button></section>
 <section id="sectionSettings"><h2>首页资料区域</h2><p>所有彩种共用。关闭历史数据分析后，保留其下各分类的设置。</p><div class="pickSwitchGrid"></div><button id="saveSections" class="primary">保存显示设置</button></section>
 <section><h2>控制台风格</h2><select id="adminTheme"><option value="gold">经典黑金</option><option value="blue">午夜蓝</option><option value="light">浅色青绿</option></select><label>顶部公告<textarea id="notice" maxlength="250" rows="3"></textarea></label><button class="primary" id="saveStyle">保存风格与公告</button></section></div>
 <div class="tab" hidden><section><h2>彩种名称与开奖时间</h2>
@@ -107,7 +137,10 @@ main .primary,#login button{background:var(--a);color:#162333;border-color:trans
 <button id="rehearse">预演动画</button><button class="primary" id="publish">保存预设</button><button onclick="pick=[];board()">清空重选</button>
 </section></div><section id="drawSide"><h2>历期开奖 <span id="drawName"></span></h2><div id="drawPreview" aria-live="polite"></div><div id="pastDraws" tabindex="0"></div></section></div>
 <div class="tab" hidden><section><h2>自动采集状态</h2><div id="sync"></div><button onclick="reload()">刷新状态</button></section></div>
-<div class="tab" hidden><section><h2>历史开奖记录</h2><div class="grid"><select id="game"></select><input id="search" placeholder="搜索期号或日期"></div><div id="records"></div><button id="more">加载更多</button></section></div>
+<div class="tab" hidden><section><h2>历史开奖记录</h2><div class="grid"><select id="game"></select><input id="search" placeholder="搜索期号或日期"></div><details id="historyImport" hidden style="margin:16px 0"><summary>从网址导入历史开奖</summary>
+<p>请核对上方目标彩种，四站共享。支持 8691.top 的开奖页。只导入期号、日期和号码，生肖、波色、五行按本站规则计算。预览有效期 15 分钟。</p>
+<div class="grid"><input id="historyURL" type="url" aria-label="历史开奖网址" placeholder="https://8691.top/lottery/1"><button id="fetchHistory">下载数据</button></div>
+<p id="importStatus" role="status"></p><div id="importDetails"></div></details><div id="records"></div><button id="more">加载更多</button></section></div>
 <div class="tab" hidden><section><h2>图库论坛推荐</h2><label style="display:flex;align-items:center;gap:12px"><input type="checkbox" role="switch" id="autoForum" style="appearance:none;width:44px;height:24px;border:0;border-radius:20px;margin:0;padding:0;cursor:pointer">自动采集各大图库/论坛推荐</label><p>开启后每 10 分钟同步 7788168.shop，新新彩开启时在所有彩种下展示。保存后生效。</p><p id="forumStatus"></p>
 <div id="limitForum"><label>自动采集最多显示<select id="forumLimit"><option value="16">16 条（默认）</option><option value="20">20 条</option><option value="50">50 条</option><option value="80">80 条</option><option value="100">100 条</option></select></label><p>此限制仅适用于自动采集。</p></div>
 <button class="primary" id="saveForumOnly">保存论坛设置</button></section>
@@ -268,25 +301,81 @@ const siteNames={
  animals:['一肖','三肖','五肖','六肖','九肖','七肖','八肖','杀特三肖'],
  numbers:[5,8,10,12,15,18,20,24,30].map(n=>n+'码'),
  traits:['波色','尾数','单双','五行','吉凶','阴阳','家野','天地','头数','大小','四季','单双八码','绝杀头尾','家野爆庄'],
- art:['书童解肖','六合特肖','皇道五行','典故解码','新图挂牌','济公解诗','六肖18码','玉女心经','八仙神算','白姐透码','周公解梦','老子悟道','神算子','刘伯温·推背图','诸葛·神算','鬼谷子']
+ art:['书童解肖','六合特肖','皇道五行','典故解码','新图挂牌','济公解诗','六肖18码','玉女心经','八仙神算','白姐透码','周公解梦','老子悟道','神算子','刘伯温·推背图','诸葛·神算','鬼谷子','雁寄锦书','喜鹊报春','梅花密语','竹简玄机','财神送宝','钟馗镇肖','金榜题名','花灯藏谜','教师课堂','女佣蜜语']
 }
 function fillSites(){
- const root=$('#siteProfiles')
+ const extras={}
+ for(const [k,[title,...labels]] of Object.entries(state.extraGroups)){
+  extras[k]=title;siteNames[k]=labels
+ }
+ const root=$('#siteProfiles'),tabs=$('#tabs97')
+ tabs.replaceChildren()
+ function activate(index){
+  root.dataset.active=index
+  Array.from(root.children).forEach((el,j)=>{el.hidden=j!==index;tabs.children[j].setAttribute('aria-pressed',j===index)})
+ }
  root.replaceChildren()
  state.sites.forEach((s,i)=>{
   const box=document.createElement('div')
-  box.style.cssText='padding:14px 0;border-top:1px solid #9995'
-  box.innerHTML='<b></b><div class="grid"><label>域名<input placeholder="留空不绑定"></label><label>首页风格<select></select></label></div><details><summary style="cursor:pointer;margin-top:8px">自定义资料栏目</summary><p></p></details>'
-
-  const input=box.querySelector('input'),select=box.querySelector('select')
+  const tabButton=document.createElement('button')
+  tabButton.type='button';tabButton.innerHTML='<small></small><strong></strong>'
+  tabButton.onclick=()=>activate(i);tabs.append(tabButton)
+  box.className='pair97'
+  box.innerHTML='<div><h3>站点设置</h3><div class="edit97"><label>网站名称<input class="siteName" maxlength="20"></label></div><div class="edit97"><label>网站风格<select></select></label></div><div class="counts97"><b></b> <small></small><progress max="97"></progress></div><div class="tools97"></div><div class="categories97"></div><details class="other97"><summary>域名与官方网站</summary><label>域名<input class="host97" placeholder="留空不绑定"></label></details></div><div><h3>首页顺序预览</h3><div class="heading97"></div><div class="flow97"></div><p>金色区域表示图文插入位置。点击分类可查看所选栏目。</p></div>'
+  const input=box.querySelector('.host97'),select=box.querySelector('select')
   input.value=s.host;input.readOnly=!i
+  const nameLabel=box.querySelector('.siteName').parentElement
+  nameLabel.firstElementChild.value=s.siteName||''
+  nameLabel.firstElementChild.oninput=()=>update()
+  const randomName=document.createElement('button')
+  randomName.type='button';randomName.textContent='按首图取名'
+  box.firstName=()=>{
+   for(const g of [0,4,1,2,3]){
+    if((g===0&&state.settings.enabled===false)||(g===4&&state.xinya.enabled===false))continue
+    const flags=state['reports'+(g||'')]?.artFlags
+    const n=s.columnOrder.art.find(j=>flags?.[j]&&checks.some(c=>c.value==='art'+j&&c.checked))
+    if(n!==undefined)return siteNames.art[n]
+   }
+   return ''
+  }
+  box.rename=(base,used)=>{
+   let name=base,n=1
+   while(used.has(name))name=base+'·'+(++n)
+   used.add(name)
+   nameLabel.firstElementChild.value=name;update()
+  }
+  randomName.onclick=()=>{
+   const base=box.firstName()
+   if(!base)return say('本站暂无开启的图文栏目，已保留原名')
+   box.rename(base,new Set([...root.children].filter(b=>b!==box).map(b=>b.querySelector('.siteName').value.trim())))
+  }
+  nameLabel.after(randomName)
+  const controls=document.createElement('div')
+  controls.className='edit97'
+  controls.innerHTML='<label>栏目采用量<select class="rate96"></select></label><button type="button">恢复默认比例</button><p></p>'
+  select.parentElement.parentElement.after(controls)
+  controls.after(controls.lastChild)
+  const rate=controls.querySelector('select'),note=controls.nextElementSibling,initial=[80,50,60,70][i]
+  for(let n=30;n<=100;n+=10)rate.add(new Option(n+'%',n))
+  rate.value=s.rate
+  if(!rate.value)note.textContent='原比例 '+s.rate+'%，选择新档位后替换。'
+  const value=()=>Number(rate.value||s.rate)
+  controls.querySelector('button').onclick=()=>{rate.value=initial;rate.onchange()}
+  let matches=s.matches,seq=0,applied=rate.value
+  const actions=document.createElement('div')
+  actions.className='tools97'
+  actions.innerHTML='<button type="button" class="apply102">应用当前比例</button><button type="button" class="undo102">还原已保存选栏</button>'
+  note.before(actions)
+  const explain=document.createElement('p')
+  explain.textContent='切换或应用比例会替换本站原有手选，之后仍可手动增减。保存站点设置后生效。'
+  actions.after(explain)
   for(const [id,title] of themes)select.add(new Option(title+" · "+state.themeStyle[id],id))
   select.value=s.theme
   const footer=document.createElement('label')
   footer.style.cssText='display:flex;align-items:center;gap:10px;cursor:pointer;margin:16px 0'
   footer.innerHTML='<input class="officialToggle" type="checkbox" role="switch" style="width:20px;height:20px;margin:0;accent-color:#147454">页底显示「香港六合彩·官方网站」'
   footer.firstChild.checked=s.officialLinks!==false
-  const area=box.querySelector('details'),checks=[]
+  const area=box.querySelector('.categories97'),checks=[]
   const support=document.createElement('details')
   support.style.marginTop='12px'
   support.innerHTML='<summary style="cursor:pointer">本站客服联系方式</summary><div class="grid"><label>微信<input data-help="wechat" maxlength="64"></label><label>QQ<input data-help="qq" maxlength="32"></label></div><label>其他联系方式或服务时间<textarea rows="2" data-help="other" maxlength="160"></textarea></label><p>仅在本站的悬浮客服窗口公开，留空的项目不显示。</p>'
@@ -296,38 +385,125 @@ function fillSites(){
   mix.firstChild.checked=s.mixArt===true
   mix.lastChild.textContent='一键混排资料栏目'
   const hint=document.createElement('p')
-  hint.textContent='开启后，图文每组 2–3 栏，从资料目录下方开始，分别排在生肖、号码、综合之前，余下的放在最后。目录会增加图文快捷入口。'
-  area.before(footer,support,mix,hint)
+  hint.textContent='每处穿插 1–2 栏图文，剩余图文放在末尾。前台还会按各彩种的栏目开关过滤。'
+  box.querySelector('.counts97').after(mix,hint)
+  box.querySelector('.other97').append(footer)
+  box.firstChild.append(support)
+  const preview=box.querySelector('.flow97')
   box.manual={...s.manualColumns}
   box.rematch=false
   const update=()=>{
-   const style=state.themeStyle[select.value],chosen=checks.filter(c=>c.checked)
-   const plain=chosen.filter(c=>state.columnStyle[c.value]==='朴素').length
-   box.querySelector('b').textContent=(i?'子站 '+i:'主站')+' · 默认 '+s.rate+'% · 已选 '+chosen.length+' / '+checks.length+' 栏 · '+style+' · 朴素 '+plain+' / 华丽 '+(chosen.length-plain)
+   showOrder()
+   const chosen=checks.filter(c=>c.checked),artCount=chosen.filter(c=>c.value.startsWith('art')).length
+   const name=nameLabel.firstElementChild.value.trim()||'未命名'
+   tabButton.firstChild.textContent=(i?'子站 '+i:'主站')+'　'+value()+'%'
+   tabButton.lastChild.textContent=name
+   const title=box.querySelector('.heading97')
+   title.textContent=name+'　·　'+themes.find(t=>t[0]===select.value)[1]
+   title.style.background={classic:'#9b3530',mint:'#16846a',spring:'#bb2022',night:'#333675',jade:'#31695f'}[select.value]
+   box.querySelector('b').textContent=chosen.length+' / '+checks.length+' 栏'
+   const target=Math.round(checks.length*value()/100)
+   box.querySelector('.counts97 small').textContent='　图文 '+artCount+' 栏 · 文字 '+(chosen.length-artCount)+' 栏'+(chosen.length!==target?' · 目标 '+target+' 栏':'')
+   box.querySelector('progress').value=chosen.length
+   area.querySelectorAll('details').forEach(d=>{
+    d.querySelector('small').textContent=d.querySelectorAll('input:checked').length+' / '+d.querySelectorAll('input').length
+   })
   }
+  function showOrder(){
+   const out=preview
+   out.replaceChildren()
+   const art=[],groups=new Map()
+   for(const c of checks.filter(c=>c.checked)){
+    const k=c.value.replace(/\d+$/,'')
+    if(k==='art')art.push(siteNames.art[+c.value.slice(3)])
+    else groups.set(k,(groups.get(k)||0)+1)
+   }
+   function line(text,image=false){
+    const row=document.createElement('div')
+    if(image)row.className='art97'
+    else row.style.cssText='padding:9px;font-weight:bold;white-space:pre-wrap'
+    row.textContent=text;out.append(row)
+   }
+   function insert(n){if(art.length)line('图文 · '+art.splice(0,n).join('、'),true)}
+   if(!mix.firstChild.checked)insert(art.length)
+   if(groups.size)line('精选资料　 ·　 资料目录 ↓')
+   const labels={animals:'生肖推荐',numbers:'号码推荐',traits:'综合资料',...extras}
+   let j=0
+   for(const [k,count] of groups){
+    const gaps=groups.size-j
+    insert(art.length>gaps&&(j%2===0||art.length>=2*gaps)?2:1)
+    const d=document.createElement('details')
+    d.innerHTML='<summary><small></small></summary><p></p>'
+    d.firstChild.firstChild.textContent=count+' 栏'
+    d.firstChild.append(labels[k])
+    d.lastChild.textContent=s.columnOrder[k].filter(n=>checks.some(c=>c.value===k+n&&c.checked)).map(n=>siteNames[k][n]).join(' · ')
+    out.append(d);j++
+   }
+   insert(art.length)
+  }
+  mix.firstChild.onchange=showOrder
   const match=()=>{
-   const base=select.value===s.theme&&!box.rematch?s.columns:s.matches[select.value]
+   const base=value()===s.rate&&select.value===s.theme&&!box.rematch?s.columns:matches[select.value]
    checks.forEach(c=>c.checked=box.manual[c.value]??base.includes(c.value))
    update()
   }
   select.onchange=match
-  const tools=area.querySelector('p')
+  actions.firstChild.onclick=()=>rate.onchange()
+  actions.lastChild.onclick=()=>{
+   ++seq;box.busy=false;matches=s.matches
+   rate.value=s.rate;applied=rate.value;select.value=s.theme
+   box.manual={...s.manualColumns};box.rematch=false
+   checks.forEach(c=>c.checked=s.columns.includes(c.value))
+   note.textContent='已还原上次保存的栏目、比例和风格。';update()
+  }
+  rate.onchange=async()=>{
+   const request=++seq
+   box.busy=true;note.textContent='正在匹配栏目…'
+   try{
+    let next=s.matches
+    if(value()!==s.rate){
+     const resp=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Key':key},body:JSON.stringify({action:'previewRate',site:i,rate:+rate.value})})
+     if(!resp.ok)throw Error()
+     next=await resp.json()
+    }
+    if(request!==seq)return
+    if(!Array.isArray(next[select.value])||new Set(next[select.value]).size!==Math.round(checks.length*value()/100))throw Error()
+    matches=next;applied=rate.value
+    box.manual={};box.rematch=true
+    note.textContent='已按比例重新选栏，请保存站点设置。'
+   }catch{
+    if(request!==seq)return
+    rate.value=applied;box.busy=false;update();note.textContent='匹配失败，已保留调整前的选栏，请重试。';return
+   }
+   box.busy=false;match()
+  }
+  const tools=box.querySelector('.tools97')
   for(const [text,fn] of [['按风格重新匹配',null],['全选',()=>true],['清空',()=>false],['恢复初始抽取',c=>(s.defaultColumns||s.columns).includes(c.value)]]){
    const b=document.createElement('button');b.type='button';b.textContent=text;b.style.marginRight='8px'
    b.onclick=()=>{
     if(!fn){
-     if(!confirm('清除本站手动增减，按当前风格和默认比例重新匹配？保存站点设置后生效。'))return
+     if(!confirm('清除本站手动增减，按当前风格和所选比例重新匹配？保存站点设置后生效。'))return
      box.manual={};box.rematch=true
     }else{
      box.manual=Object.fromEntries(checks.map(c=>[c.value,fn(c)]))
     }
     match()
-   };tools.append(b)
+   }
+   if(!fn){
+    b.textContent='恢复自动选栏'
+    const rematch=document.createElement('button')
+    rematch.type='button';rematch.textContent='重新匹配'
+    rematch.onclick=()=>{box.rematch=true;match()}
+    select.parentElement.after(rematch)
+   }
+   tools.append(b)
   }
-  for(const [key,title] of Object.entries({art:'图文资料',animals:'生肖推荐',numbers:'号码推荐',traits:'综合资料'})){
-   const h=document.createElement('h3'),grid=document.createElement('div')
-   h.textContent=title;grid.className='grid';area.append(h,grid)
-   siteNames[key].forEach((name,j)=>{
+  for(const [key,title] of Object.entries({art:'图文资料',animals:'生肖推荐',numbers:'号码推荐',traits:'综合资料',...extras})){
+   const d=document.createElement('details'),grid=document.createElement('div')
+   d.innerHTML='<summary><small></small></summary>'
+   d.firstChild.append(title);grid.className='grid';d.append(grid);area.append(d)
+   s.columnOrder[key].forEach(j=>{
+    const name=siteNames[key][j]
     const label=document.createElement('label'),c=document.createElement('input')
     c.type='checkbox';c.value=key+j;c.checked=s.columns.includes(c.value);c.onchange=()=>{box.manual[c.value]=c.checked;update()}
     c.style.cssText='width:18px;height:18px;margin:0 8px 0 0'
@@ -341,13 +517,24 @@ function fillSites(){
   update()
   root.append(box)
  })
+ $('#nameAll101').onclick=()=>{
+  const boxes=[...root.children]
+  if(boxes.some(b=>b.busy))return say('请等待栏目匹配完成')
+  const names=boxes.map(b=>b.firstName())
+  const used=new Set(boxes.filter((b,i)=>!names[i]).map(b=>b.querySelector('.siteName').value.trim()))
+  boxes.forEach((b,i)=>{if(names[i])b.rename(names[i],used)})
+  say(names.some(Boolean)?'已预览站名，确认后请保存站点设置':'暂无开启的图文栏目，已保留原名')
+ }
+ activate(Number(root.dataset.active||0))
 }
 $('#saveSites').onclick=async()=>{
- const sites=Array.from($('#siteProfiles').children,box=>({mixArt:box.querySelector('.mixArt').checked,manualColumns:box.manual,rematch:box.rematch,host:box.querySelector('input').value.trim().toLowerCase().replace(/\.$/,''),theme:box.querySelector('select').value,contact:Object.fromEntries(Array.from(box.querySelectorAll('[data-help]'),f=>[f.dataset.help,f.value.trim()])),officialLinks:box.querySelector('.officialToggle').checked,columns:Array.from(box.querySelectorAll('details input:checked'),c=>c.value)}))
+ const sites=Array.from($('#siteProfiles').children,box=>({rate:Number(box.querySelector('.rate96').value||state.sites[Array.from(box.parentElement.children).indexOf(box)].rate),siteName:box.querySelector('.siteName').value.trim(),mixArt:box.querySelector('.mixArt').checked,manualColumns:box.manual,rematch:box.rematch,host:box.querySelector('.host97').value.trim().toLowerCase().replace(/\.$/,''),theme:box.querySelector('select').value,contact:Object.fromEntries(Array.from(box.querySelectorAll('[data-help]'),f=>[f.dataset.help,f.value.trim()])),officialLinks:box.querySelector('.officialToggle').checked,columns:Array.from(box.querySelectorAll('.categories97 input:checked'),c=>c.value)}))
  // Do not overwrite another operator's contact changes when saving a theme.
  Array.from($('#siteProfiles').children).forEach((box,i)=>{
   if(Array.from(box.querySelectorAll('[data-help]')).every(f=>f.value===f.defaultValue))delete sites[i].contact
  })
+ if([...$('#siteProfiles').children].some(b=>b.busy))return say('请等待栏目匹配完成')
+ if(new Set(sites.map(s=>s.siteName).filter(Boolean)).size!==4)return say('四个网站名称不能为空或重复')
  const hosts=sites.map(s=>s.host).filter(Boolean)
  if(new Set(hosts).size!==hosts.length||hosts.some(h=>h.length>253||!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(h)))return say('请填写不重复的域名，不含协议、端口或路径')
  if(new Set(sites.map(s=>s.theme)).size!==4)return say('请为四个站点分别选择不同的风格')
@@ -385,13 +572,75 @@ function summary(){
  if(tab===3)sideHistory()
  forumStatusText()
  for(const opt of $('#pickGame').options)opt.textContent=names()[+opt.value]
- $('#recSummary').textContent='两个彩种独立设置。北京时间每日 00:00 生成并保存全部栏目。关闭栏目只隐藏前台展示。显示时间保存后立即生效，往期资料继续显示。'
+ $('#recSummary').textContent='五个彩种独立设置。北京时间每日 00:00 生成并保存全部栏目。关闭栏目只隐藏前台展示。显示时间保存后立即生效，往期资料继续显示。'
  pickManager()
  for(const opt of $('#planGame').options)opt.textContent=names()[+opt.value]
  tick()
  let c=state.settings
  $('#counts').innerText='开奖记录：'+state.rows.flat().length+' 条\n'+c.name+'：'+state.rows[0].length+' 期\n'+state.xinya.name+'：'+state.rows[4].length+' 期\n'+c.name+' 最新期号：'+(state.rows[0][0]?.id||'—')+'\n首页风格：'+themes.find(t=>t[0]===c.theme)[1]
  drawRecords()
+}
+let historyVersion=0
+function clearImport(){
+ historyVersion++
+ $('#importDetails').replaceChildren()
+ $('#importStatus').textContent=''
+ $('#fetchHistory').disabled=false
+}
+$('#historyURL').oninput=clearImport
+async function requestHistory(payload){
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Key':key},body:JSON.stringify(payload)})
+ if(!response.ok)throw Error('请求失败，请检查管理员权限和服务状态')
+ const result=await response.json()
+ if(result.error)throw Error(result.error)
+ return result
+}
+$('#fetchHistory').onclick=async()=>{
+ clearImport()
+ const version=historyVersion,i=+$('#game').value,target=names()[i],url=$('#historyURL').value.trim()
+ const status=$('#importStatus'),box=$('#importDetails')
+ $('#fetchHistory').disabled=true
+ status.textContent='正在分页下载并核对号码…'
+ try{
+  const {token,details,local}=await requestHistory({action:'historyPreview',i,url})
+  if(version!==historyVersion)return
+  const count=k=>details.filter(d=>d.kind===k).length
+  status.textContent=target+' · 共 '+details.length+' 期 · 不同 '+count('不同')+' 期 · 新增 '+count('新增')+' 期 · 相同 '+count('相同')+' 期 · 仅本地 '+local.length+' 期'
+  const table=document.createElement('div')
+  table.style='max-height:320px;overflow:auto;line-height:1.9;margin-bottom:12px'
+  const format=r=>r.date+'　'+r.a.slice(0,6).map(pad).join(' ')+' + '+pad(r.a[6])
+  for(const {kind,row,before} of [...details,...local.map(row=>({row,kind:'仅本地'}))]){
+   const line=document.createElement('div')
+   line.style='border-bottom:1px solid #ccd5de;white-space:pre-wrap;padding:5px'
+   if(kind==='不同')line.style.color='#bd3420'
+   line.textContent=kind+'　'+row.id+'期　'+format(row)+(kind==='不同'?'\n原记录　'+format(before):'')
+   table.append(line)
+  }
+  box.append(table)
+  const full=document.createElement('input')
+  full.type='checkbox'
+  full.style='width:auto'
+  if(local.length){
+   const label=document.createElement('label')
+   label.append(full,' 完全替换，删除仅本地存在的 '+local.length+' 期')
+   box.append(label)
+  }
+  const apply=document.createElement('button')
+  apply.textContent='确认覆盖导入'
+  box.append(apply)
+  apply.onclick=async()=>{
+   if(!confirm(target+'（四站共享）将从 '+url+' 新增 '+count('新增')+' 期，覆盖 '+count('不同')+' 期，删除 '+(full.checked?local.length:0)+' 期。确认已核对彩种并导入？'))return
+   apply.disabled=true
+   try{
+    const r=await requestHistory({action:'historyApply',i,token,replaceAll:full.checked})
+    if(version===historyVersion)clearImport()
+    await reload()
+    drawRecords()
+    alert(target+' 已保存 '+r.count+' 期，原记录备份在 '+r.backup)
+   }catch(e){alert(e.message+'，请刷新核对后重新下载')}
+  }
+ }catch(e){if(version===historyVersion)status.textContent=e.message}
+ finally{if(version===historyVersion)$('#fetchHistory').disabled=false}
 }
 function drawRecords(){
  $('#sync').innerText=names().slice(1,4).map((name,i)=>{let s=state.status[i+1];return name+(i===1&&state.hkPlan?.mode==='off'?' · 今晚不开奖':'')+' · '+state.rows[i+1].length+' 期 · '+(!s?'等待晚间同步':s.ok?'正常':'上次同步失败')+' · '+(s?.stamp?stamp(s.stamp):'暂无记录')}).join('\n\n')
@@ -571,6 +820,7 @@ function staffHistory(i,r,remove){
  document.body.append(dlg);dlg.showModal()
 }
 function list(){
+ $('#historyImport').hidden=isMod()||![0,4].includes(+$('#game').value)
  const i=+$('#game').value,q=$('#search').value.trim(),rows=state.rows[i].filter(r=>r.id.includes(q)||r.date.includes(q))
  $('#records').replaceChildren();$('#more').hidden=rows.length<=max
  for(const r of rows.slice(0,max)){
@@ -585,7 +835,8 @@ function list(){
  }
  if(!rows.length)$('#records').textContent='暂无记录'
 }
-$('#game').onchange=$('#search').oninput=()=>{max=25;list()}
+$('#game').onchange=()=>{clearImport();max=25;list()}
+$('#search').oninput=()=>{max=25;list()}
 $('#more').onclick=()=>{max+=25;list()}
 function popupDraw(id,values){
  let box=document.getElementById('popDraw')
@@ -753,8 +1004,60 @@ function killText(a){return '杀：'+a.slice(0,2).map(x=>x[0]).join(' ')+' 头�
 function traitText(i,x){return i===1?x+'尾':i===8?x+'头':x}
 
 const pickLabels={animals:['点金一肖','招财三肖','金榜五肖','福星六肖','乾坤九肖','北斗七肖','八方来财·八肖','神算子·杀特三肖'],numbers:['点金五码','招财八码','玄机10码','发财12码','聚宝15码','狙杀18码','金榜20码','致富24码','乾坤30码'],traits:traitNames}
+function extraResult(k,i,r){
+ const v=r.picks?.[k]?.[i],n=r.result,z=n?animal(n,r.date):'',d=Math.ceil(n/7),t=n%10,h=Math.floor(n/10),odd=n%2?'单':'双',big=n>24?'大':'小'
+ const lines=[],done=!!n
+ let verdict='',hit=false
+ const line=(label,a,check,fmt=String)=>{
+  const tokens=a.map(x=>[fmt(x),done&&check(x)])
+  lines.push([label,tokens])
+  return tokens.some(x=>x[1])
+ }
+ if(!v)return {lines,verdict:'暂无资料'}
+ if(k==='ranges'){
+  const target=[n,n,d,t,t,h][i]
+  hit=line('',v,x=>x===target,i<2?pad:String)
+ }else if(k==='sums'){
+  if(i===1||i===2){
+   const a=line('',[v[0]],x=>x===odd),b=line('',v.slice(1),x=>x===(i===1?t:z),x=>x+(i===1?'尾':''))
+   hit=a&&b
+  }else hit=line('',v,x=>x===(i===0?big+odd:i===3?((h+t)%2?'单':'双'):h+t>=7?'大':'小'))
+ }else if(k==='kind'){
+  hit=line(v[0]+'肖',[...state.signKinds[i][v[0]]],x=>x===z)
+ }else if(k==='combo'){
+  if(i===1||i===2){
+   const signs=v.map(a=>a[0])
+   const nums=v.map(([s,seed])=>{
+    const pool=Array.from({length:49},(_,j)=>j+1).filter(x=>animal(x,r.date)===s)
+    const a=seed%pool.length,b=(a+1+Math.floor(seed/pool.length)%(pool.length-1))%pool.length
+    return [pool[a],pool[b]].sort((x,y)=>x-y)
+   })
+   hit=signs.includes(z)
+   if(i===1){
+    for(const [j,l] of [[6,'六肖'],[4,'四肖'],[2,'二肖']])line(l,signs.slice(0,j),x=>x===z)
+    line('十二码',nums.flat().sort((a,b)=>a-b),x=>x===n,pad)
+   }else line('',signs,x=>x===z,x=>x+'['+nums[signs.indexOf(x)].map(pad).join('.')+']')
+   verdict=nums.flat().includes(n)?'肖码中':hit?'肖中':'未中'
+  }else if(i===3){
+   hit=line('',v,x=>x===z||x==='前'&&'鼠牛虎兔龙蛇'.includes(z)||x==='后'&&'马羊猴鸡狗猪'.includes(z))
+  }else if(i>=4){
+   const a=line(i===6?'天':'家',v.slice(0,v.length/2),x=>x===z)
+   const b=line(i===6?'地':'野',v.slice(v.length/2),x=>x===z)
+   hit=a||b
+  }else hit=line('',v,x=>x===z)
+ }else if(k==='flat'){
+  const found=new Set((r.draw||[]).map(x=>i===1?x%10:animal(x,r.date)))
+  hit=line('',v,x=>found.has(x),x=>x+(i===1?'尾':''))
+  verdict='中'+v.filter(x=>found.has(x)).length+(i===1?'尾':'肖')
+ }else{
+  const target=[d,h+odd,pickAnswer(r,'traits',0),z,z,pickAnswer(r,'traits',3),n,h,t,pickAnswer(r,'traits',10),n,t][i]
+  hit=!line('杀',v,x=>x===target,x=>[6,10].includes(i)?pad(x):x+(['段','','','','','','','头','尾','','','尾'][i]))
+ }
+ return {lines,hit,verdict:done?((k==='flat'?'':z+pad(n)+' · ')+(verdict||(hit?'准':'错'))):'待开奖'}
+}
 let editorKey=''
 function pickManager(force=false){
+ for(const [k,labels] of Object.entries(state.extraGroups))pickLabels[k]=labels.slice(1)
  const game=+$('#pickGame').value
  const r=state['reports'+(game||'')]
  const fingerprint=JSON.stringify([game,r])
@@ -767,7 +1070,7 @@ function pickManager(force=false){
  const switches=$('#pickSwitches')
  switches.replaceChildren()
  for(const key of Object.keys(pickLabels)){
-  el(switches,'h3',key==='traits'?'综合推荐':key==='animals'?'生肖推荐':'号码推荐')
+  el(switches,'h3',state.extraGroups[key]?.[0]|| (key==='traits'?'综合推荐':key==='animals'?'生肖推荐':'号码推荐'))
   const g=el(switches,'div');g.className='pickSwitchGrid'
   pickLabels[key].forEach((name,i)=>{
    const l=el(g,'label'),c=el(l,'input')
@@ -777,7 +1080,7 @@ function pickManager(force=false){
  }
  el(switches,'h3','图文资料')
  const artGrid=el(switches,'div');artGrid.className='pickSwitchGrid'
- ;['书童解肖','六合特肖','皇道五行','典故解码','新图挂牌','济公解诗','六肖18码','玉女心经','八仙神算','白姐透码','周公解梦','老子悟道','神算子','刘伯温·推背图','诸葛·神算','鬼谷子'].forEach((name,i)=>{
+ ;['书童解肖','六合特肖','皇道五行','典故解码','新图挂牌','济公解诗','六肖18码','玉女心经','八仙神算','白姐透码','周公解梦','老子悟道','神算子','刘伯温·推背图','诸葛·神算','鬼谷子','雁寄锦书','喜鹊报春','梅花密语','竹简玄机','财神送宝','钟馗镇肖','金榜题名','花灯藏谜','教师课堂','女佣蜜语'].forEach((name,i)=>{
   const lab=el(artGrid,'label'),c=el(lab,'input')
   c.type='checkbox';c.checked=r.artFlags?.[i]??true;c.id='artFlag'+i
   el(lab,'span',name)
@@ -792,6 +1095,17 @@ function pickManager(force=false){
   box.replaceChildren()
   el(box,'p',v.result?'特码 '+pad(v.result)+' · '+animal(v.result,v.date)+'　按当期特码逐项核对。':'等待开奖 · 生肖可连写，号码用空格或逗号分隔。')
   for(const key of Object.keys(pickLabels)){
+   if(state.extraGroups[key]){
+    el(box,'h3',state.extraGroups[key][0])
+    pickLabels[key].forEach((name,i)=>{
+     const row=el(box,'div');row.className='pickAdminRow'
+     const {lines,verdict}=extraResult(key,i,v)
+     el(row,'strong',name+(r.enabled[key][i]?'':' · 已关闭')+'　'+verdict)
+     if(v.picks?.simExtra?.includes(key+i))el(row,'small',' · 模拟回测')
+     for(const [label,tokens] of lines)el(row,'div',label+' '+tokens.map(t=>t[0]).join(' '))
+    })
+    continue
+   }
    const signs=key==='animals'
    el(box,'h3',key==='traits'?'综合推荐':signs?'生肖推荐':'号码推荐')
    pickLabels[key].forEach((name,i)=>{
@@ -851,7 +1165,7 @@ $('#releaseHour').onchange=$('#pickSwitches').onchange=()=>{$('#pickGame').disab
 $('#savePickFlags').onclick=async()=>{
  const enabled={}
  for(const k of Object.keys(pickLabels))enabled[k]=pickLabels[k].map((_,i)=>$('#'+k+i).checked)
- if(await write({action:'pickFlags',artFlags:Array.from({length:16},(_,i)=>$('#artFlag'+i).checked),releaseHour:+$('#releaseHour').value,i:+$('#pickGame').value,enabled})){
+ if(await write({action:'pickFlags',artFlags:Array.from({length:26},(_,i)=>$('#artFlag'+i).checked),releaseHour:+$('#releaseHour').value,i:+$('#pickGame').value,enabled})){
   $('#pickGame').disabled=false;$('#pickRows').inert=false;$('#savePickFlags').textContent='保存资料设置';pickManager(true)
  }
 }

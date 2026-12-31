@@ -1643,6 +1643,26 @@ body:is(.spring,.night,.jade) .container{padding:0 10px}
 @media(max-width:759px){#library .forecastGrid{grid-template-columns:minmax(0,1fr);padding:0 6px 10px;gap:10px}#library .materialIndex{margin:0 6px 10px}#library .materialLinks a{padding:6px 8px}}
 #library .mobileBasis{display:none;font-size:13px}
 @media(max-width:759px){#library .desktopBasis{display:none}#library .mobileBasis{display:block}#library .mobileBasis summary{cursor:pointer}}
+.extra95 .materialTitle{background:#356797;color:#fff}
+.extra95:is(.combo,.avoid) .materialTitle{background:#193853;color:#ffe0a2}
+:is(.spring,.classic,.jade,.night) .extra95 .materialTitle{background:var(--bar);color:#fff}
+.extra95 .row95{display:grid;grid-template-columns:22% 1fr 24%;align-items:center;padding:11px 2%;gap:3px;border-top:1px solid #dfe6ee;font:600 15px/1.6 sans-serif}
+.row95>b:first-child{text-align:left}.row95>b:last-child{text-align:right}
+.row95 small{display:block;color:#56728b;font-size:12px}
+.row95.pending95{background:#fff7e2;color:#976115}
+.row95 .yes95{color:#087344}.row95 .no95{color:#a73531}
+.tokens95,.set95{display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
+.set95{color:#b73630;gap:3px}.set95>*{padding:0 3px}
+.set95 mark{background:#ffe383;color:#921915;border-radius:4px}
+.row95.wide95{grid-template-columns:1fr 1fr}.wide95 .tokens95{grid-area:2/1/3/-1;padding-top:4px}
+.combo .wide95 .set95:last-child{flex-basis:100%}
+.segments95,.rule95{display:flex;justify-content:center;flex-wrap:wrap;gap:5px 16px;padding:10px;background:#edf5fc;font:600 13px/1.6 sans-serif;color:#315b80}
+@container(max-width:540px){
+ .extra95 .row95{font-size:12px;grid-template-columns:23% 1fr 26%;padding:9px 2%}
+ .extra95 .wide95{grid-template-columns:1fr 1fr}
+ .set95{font-size:14px;gap:2px}.set95>*{padding:0 2px}
+ .row95 small{font-size:10px}.segments95{gap:4px 12px;font-size:12px}
+}
 .artGrid{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:14px;padding:14px}
 .artFigure{margin:0;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
 .artFigure canvas{width:100%;height:auto;display:block;cursor:zoom-in}
@@ -2169,6 +2189,11 @@ body:is(.spring,.night,.jade) .container{padding:0 10px}
 #officialFooter a{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;gap:10px;border-top:1px solid #88999b44;font-size:15px;font-weight:600;color:inherit;text-decoration:none;overflow-wrap:anywhere}
 #officialFooter a:after{content:'↗';opacity:.65}
 #officialFooter a:hover{background:#88999b18}
+@media(min-width:760px){
+ #library .forum,#officialFooter:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #officialFooter>h2{grid-column:1/-1}
+ #officialFooter>a:nth-of-type(even){border-left:1px solid #88999b44}
+}
 .night #officialFooter{background:#101b30;color:#f2f7ff}
 .jade #officialFooter{background:#fffcf4;color:#173e38;border-radius:0}
 .spring #officialFooter h2,.classic #officialFooter h2{background:#8c2430;color:#ffedbb}
@@ -2197,6 +2222,32 @@ body:is(.spring,.night,.jade) .container{padding:0 10px}
 <button id="contactHelp" aria-label="联系客服" aria-haspopup="dialog" title="联系客服"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v5q0 5-7 5h-2"/><rect x="3" y="11" width="4" height="7" rx="2"/><rect x="17" y="11" width="4" height="7" rx="2"/></svg>客服</button>
 </div>
 <dialog id="helpWindow" aria-labelledby="helpTitle"><header><strong id="helpTitle">联系客服</strong><button aria-label="关闭" id="closeHelp">×</button></header><div id="contactList"></div></dialog>
+<style>
+#notice105{--band:var(--bar);--tint:#e6f5ee;--clock:#f5faf8;--digits:#126649;--trim:#cfe6db;--label:white}
+.classic #notice105{--band:linear-gradient(110deg,#772734,#a64348);--tint:#fff4df;--clock:#fffaf2;--digits:#852b37;--trim:#ebd5ae;--label:#fff4db}
+.spring #notice105{--band:linear-gradient(115deg,#9e0a13,#dc281d);--tint:#ffe8b6;--clock:#fffae9;--digits:#a4130d;--trim:#eab94c;--label:#fff1b1}
+.night #notice105{--band:linear-gradient(110deg,#233e83,#5347bc);--tint:#202f54;--clock:#111b34;--digits:#80e7fa;--trim:#3a507d;--label:#f2f6ff}
+.jade #notice105{--band:linear-gradient(110deg,#214e4a,#39736a);--tint:#e9efe5;--clock:#f9f7ec;--digits:#215d54;--trim:#becfc1;--label:#fffdf0;font-family:"Songti SC",SimSun,serif}
+#notice105 .set105 div{color:var(--digits);font-weight:600}
+#notice105 form>button:focus:not(:focus-visible){outline:none}
+#notice105{margin:auto;position:fixed;inset:0;width:min(94vw,540px);max-width:94vw;max-height:92dvh;background:var(--paper);color:var(--ink);padding:0;border:0;border-radius:15px;text-align:center;box-shadow:0 12px 50px #00261e33;font:16px/1.6 Arial,"Microsoft YaHei",sans-serif}
+#notice105::backdrop{background:#07091388}
+#notice105 form{margin:0;padding:0}
+#notice105 button{font:inherit;cursor:pointer;background:var(--band);color:var(--label);border:0;border-radius:40px;padding:8px 26px}
+#notice105 .bar105{display:flex;align-items:center;background:var(--band);color:var(--label);gap:10px;padding:14px}
+#notice105 .bar105 strong{flex:1;font-size:clamp(17px,5vw,23px);overflow-wrap:anywhere}
+#notice105 .bar105 button{background:transparent;padding:4px 10px;border:1px solid currentColor;font-size:14px;white-space:nowrap}
+#notice105 .bar105 button:last-child{font-size:28px;line-height:1;padding:3px;border:none}
+#notice105 .time105{background:var(--clock);border:1px solid var(--trim);border-left:6px solid var(--digits);padding:14px;text-align:left;border-radius:9px;margin:5% 5% 0}
+#notice105 .set105{margin:0 5% 6%;padding:14px 3px;border-radius:9px;background:var(--tint);font-size:clamp(14px,4vw,18px)}
+#notice105 .set105 div:last-child{font-size:clamp(12px,3.8vw,18px);font-variant-numeric:tabular-nums}
+#notice105 form>button{margin-bottom:5%;font-weight:bold}
+</style>
+<dialog id="notice105" aria-labelledby="name105"><form method="dialog">
+<div class="bar105"><strong id="name105" data-line></strong><button id="copy105" type="button">复制弹窗内容</button><button aria-label="关闭">×</button></div>
+<div class="time105" data-line></div>
+<div class="set105"><strong data-line></strong><div data-line></div><div data-line></div></div>
+<button autofocus>我知道了</button></form></dialog>
 <div id="dock"></div><dialog id="sheet"><h3></h3><p></p><input id="find" placeholder="输入期号或日期"><div id="matches"></div><form method="dialog"><button>关闭</button></form></dialog>
 <script>const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0')
 const animals='鼠牛虎兔龙蛇马羊猴鸡狗猪',color=n=>[1,2,7,8,12,13,18,19,23,24,29,30,34,35,40,45,46].includes(n)?'r':[3,4,9,10,14,15,20,25,26,31,36,37,41,42,47,48].includes(n)?'u':'g'
@@ -2410,10 +2461,31 @@ function theme(){
  let key=['spring','jade','night','mint','classic'].includes(chosen)?chosen:cfg.theme
  document.body.className=key
  document.querySelectorAll('#features h3').forEach((h,i)=>h.textContent='年度生肖号码图')
- document.title=names()[order[0]]+' · 49图库'
+ document.title=names()[order[0]]+' · '+(state.siteName||'49图库')
  $('#ticker span').textContent=cfg.notice
  if($('.announcement-content').textContent!==cfg.notice)$('.announcement-content').textContent=cfg.notice
  mountLayout(key)
+ showSiteName(key,state.siteName||'')
+}
+function showSiteName(key,name){
+ let bar=$('#classicSiteName')
+ if(!bar){
+  bar=document.createElement('div')
+  bar.id='classicSiteName'
+  bar.style.cssText='text-align:center;background:var(--bar);color:#ffe3a4;font:bold 20px/1.5 serif;padding:8px;overflow-wrap:anywhere'
+  $('#head').before(bar)
+ }
+ bar.hidden=key!=='classic'||!name
+ const target=key==='classic'?bar:key==='mint'?$('#head b'):stage.querySelector('.festival div,.nightHead b,.mast small')
+ if(!target)return
+ if(target.dataset.original===undefined)target.dataset.original=target.textContent
+ const text=name||target.dataset.original
+ if(target.textContent!==text)target.textContent=text
+ target.title=text
+ if(key!=='classic'){
+  if(name)target.style.cssText='display:block;min-width:0;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-inline:auto;text-align:center'
+  else target.removeAttribute('style')
+ }
 }
 function hkNote(short=false){
  const plan=state.hkPlan||{},today=dateInChina(now())
@@ -3113,7 +3185,135 @@ const artVerses=[
 ]
 const storyNames='武松打虎 凿壁偷光 老子骑牛 鱼跃龙门 草船借箭 大禹治水 屈原行吟 鬼谷授徒 空城计 孔子周游列国 太公垂钓 司马光砸缸 曹冲称象 闻鸡起舞 铁杵磨针 大闹天宫 东篱采菊 泛舟赤壁 神农尝百草 精卫填海 后羿射日 嫦娥奔月 愚公移山 画龙点睛 哪吒闹海 大闹天宫·凌霄殿 盘古开天 猫哭耗子 女娲补天 夸父逐日 牛郎织女 八仙过海 守株待兔 刻舟求剑 井底之蛙 三顾茅庐'.split(' ')
 function storyIndex(a){return a.story??((a.numbers[2]*7+a.numbers[13])%24)}
+function order100(k,n){
+ return state.columnOrder?.[k]??Array.from({length:n},(_,i)=>i)
+}
+function photo100(art,no){
+ return 200+(no-25)*24+(art.photos100?.[no-25]??((art.numbers[no]+art.tails[no-25])%24))
+}
+function portrait100(canvas,img,no,rec,title){
+ const art=rec.picks.art,j=no-25
+ const [deep,gold,white]=j?['#340b23','#ffb8d2','#ffedf1']:['#062821','#f5d38a','#fff6db']
+ canvas.width=1440;canvas.height=1440+79
+ const c=canvas.getContext('2d')
+ c.scale(2,2);c.fillStyle=deep;c.fillRect(0,0,720,720)
+ c.drawImage(img,0,0,446,555)
+ const fade=c.createLinearGradient(380,0,446,0)
+ fade.addColorStop(0,deep+'00');fade.addColorStop(1,deep)
+ c.fillStyle=fade;c.fillRect(380,0,66,555)
+ function text(v,y,size,color=white,x=576,w=248){
+  c.font='bold '+size+'px "Noto Serif CJK SC",serif'
+  c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;c.fillText(v,x,y,w)
+ }
+ c.strokeStyle=gold;c.strokeRect(8,8,704,704)
+ text('第 '+rec.id+' 期',37,22,gold)
+ text(title,94,53)
+ const prefix=j?'蜜语':'课堂'
+ for(const [v,y] of [[prefix+'四尾',158],['玄机三肖',279],[prefix+'六码',396]]){
+  c.fillStyle=gold;c.fillRect(497,y-17,158,34)
+  text(v,y,23,deep)
+ }
+ const nums=art.numbers.slice(j*18).concat(art.numbers.slice(0,j*18))
+ const signs=[...new Set(nums.map(v=>animal(v,rec.date)))].slice(0,3)
+ const codes=signs.flatMap(z=>nums.filter(v=>animal(v,rec.date)===z).slice(0,2))
+ art.tails.slice(j*4,j*4+4).forEach((v,i)=>{
+  const x=483+62*i
+  c.beginPath();c.arc(x,218,25,0,Math.PI*2);c.stroke();text(v,218,32,gold,x)
+ })
+ text(signs.join('  '),339,44)
+ for(let row=0;row<2;row++)text(codes.slice(row*3,row*3+3).map(pad).join('  '),451+row*53,40)
+ const [author,book,lines]=tangPoems[art.poetry100?.[j]??((nums[6]*49+nums[7])%tangPoems.length)]
+ c.fillStyle=gold;c.fillRect(9,554,702,1)
+ text(author+'《'+book+'》',579,19,gold,360,640)
+ for(let row=0;row<2;row++)text(lines.slice(2*row,2*row+2).join('，')+'。',625+row*51,33,white,360,665)
+}
+function paint98(canvas,img,no,rec,name,title){
+ const art=rec.picks.art,i=no-17,dark=i>=4
+ const n=art.numbers,t=art.tails
+ let seed=art.seeds98?.[i]??(n[i]*65536+n[i+13]*256+n[i+29]+i)
+ function shuffle(items){
+  const a=[...items]
+  for(let j=a.length-1;j>0;j--){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0
+   const k=Math.floor(seed/4294967296*(j+1))
+   ;[a[j],a[k]]=[a[k],a[j]]
+  }
+  return a
+ }
+ const nums=shuffle(n),z=[...new Set(nums.map(v=>animal(v,rec.date)))],tails=shuffle(t)
+ const selected=z.slice(0,[4,3,5,4,4,3,3,3][i])
+ const codes=selected.flatMap((sign,j)=>nums.filter(v=>animal(v,rec.date)===sign).slice(0,j<6-selected.length?2:1))
+ const verses=[
+ ['芦花深处秋江白 一纸飞来带晚霞','云外雁衔千里信 江边人候一帆风','长空一字排秋色 短笺三折寄归心'],
+ ['喜鹊梢头啼晓月 桃花堤外起春潮','一声清啭穿帘入 半树桃花带雨开','春风催绿堤边柳 双鹊争鸣报好音'],
+ ['月照寒枝疏影动 雪藏红萼暗香来','一夜北风吹玉屑 满庭清气出梅梢','山窗半掩留清影 石径初晴见落红'],
+ ['竹影横窗摇墨海 松风入砚动书声','一卷青编藏古意 半帘疏雨洗尘心','案上新毫蘸春水 林间旧简记流年'],
+ ['一锭金光临画阁 满堂春色入朱门','玉盘捧月迎新岁 金盏浮花照锦堂','锦袖拂开千树彩 春风吹暖万家灯'],
+ ['一剑横空寒月白 千门挂影夜灯明','虬髯怒目临深巷 古剑凝霜镇画堂','朱袍带雪巡山去 宝剑生辉破雾来'],
+ ['春风拂面催骢马 金榜题名映杏花','一骑红尘穿御道 千家笑语满长街','十载寒窗磨笔墨 今朝桂苑折新枝'],
+ ['身披金甲水中游 一跃东风上玉楼','三点星光悬夜市 一轮明月落桥心','红衣裹火风中舞 金穗垂丝照客归']
+ ]
+ const lines=shuffle(verses[i])[0].split(' ')
+ canvas.width=1440;canvas.height=1080+79
+ const c=canvas.getContext('2d')
+ c.scale(2,2);c.drawImage(img,0,0,720,540)
+ const [ink,label,bg]=[
+ ['#1e2b38','#324f68','#f3f5f7'],['#131313','#000000','#ffffff'],
+ ['#512739','#963356','#fce6e9'],['#143b34','#176451','#e3f6eb'],
+ ['#fff8dd','#ffd779','#002f23'],['#f5fbff','#8edfff','#031942'],
+ ['#49240c','#8d330b','#ffe9c6'],['#fff5ff','#ffb8ef','#300c47']
+ ][i]
+ const left=[1,3,5,6].includes(i),x=left?176:542,modern=[1,3,5,7].includes(i)
+ function text(v,y,size,color=ink,width=310,at=x){
+  c.font='bold '+size+'px '+(modern?'system-ui,sans-serif':'"Kaiti SC",KaiTi,"Noto Serif CJK SC",serif')
+  c.fillStyle=color;c.textAlign='center';c.textBaseline='middle'
+  c.fillText(v,at,y,width)
+ }
+ if([4,5,6,7].includes(i)){
+  const wash=c.createLinearGradient(left?411:309,0,left?232:488,0)
+  wash.addColorStop(0,bg+'00');wash.addColorStop(1,bg+'ed')
+  c.fillStyle=wash;c.fillRect(left?0:309,0,411,540)
+ }
+ if(i===1){c.fillStyle=ink;c.fillRect(25,28,301,79)}
+ if(i===4||i===6){c.strokeStyle=label;c.strokeRect(10,10,700,520)}
+ text(title,68,57,i===1?bg:label,290)
+ text('第 '+rec.id+' 期',133,24)
+ lines.forEach((v,j)=>text(v,190+j*44,35))
+ c.fillStyle=label+'88'
+ for(const y of [273,339,402])c.fillRect(x-149,y,298,i===1?2:1)
+ const prefix=['信中','报喜','梅花','简中','招财','守门','登科','灯中'][i]
+ text(prefix+'肖',306,23,label,82,x-105)
+ if(i===7){
+  selected.forEach((v,j)=>{
+   const at=x-22+j*68
+   c.fillStyle='#ffaadf';c.shadowBlur=18;c.shadowColor='#ff48db'
+   c.beginPath();c.arc(at,306,25,0,Math.PI*2);c.fill();c.shadowBlur=0
+   text(v,306,30,bg,40,at)
+  })
+ }else text(selected.join(' '),306,34,ink,205,x+47)
+ const attrs=[['玄机尾',tails.slice(0,3)],['喜临波',shuffle(['红','蓝','绿']).slice(0,2)],['花中行',shuffle(art.elements).slice(0,3)],['竹简头',shuffle([0,1,2,3,4]).slice(0,2)],['聚宝尾',tails.slice(0,3)],['避开尾',tails.slice(0,2)],['榜首段',shuffle([1,2,3,4,5,6,7]).slice(0,3)],['灯谜尾',tails.slice(0,3)]][i]
+ text(attrs[0],374,23,label,82,x-105);text(attrs[1].join('  '),374,32,ink,200,x+47)
+ text(['锦书','春晓','暗香','竹简','元宝','镇宅','金榜','灯谜'][i]+'六码',430,21,label)
+ if(modern){
+  codes.forEach((v,j)=>{
+   const at=x-125+j*50
+   c.fillStyle=label;c.beginPath();c.arc(at,467,22,0,Math.PI*2);c.fill()
+   text(pad(v),467,26,bg,37,at)
+  })
+ }else text(codes.map(pad).join(' '),467,35,ink,298)
+}
 function paintArt(canvas,img,no,rec,gameName,title,atlas){
+ if(no>=17){
+  if(no>=25)portrait100(canvas,img,no,rec,title)
+  else paint98(canvas,img,no,rec,gameName,title)
+  const c=canvas.getContext('2d'),h=79,y=canvas.height-h
+  c.setTransform(1,0,0,1,0,0)
+  c.fillStyle='#231d1a';c.fillRect(0,y,canvas.width,h)
+  c.font='bold 45px "Noto Serif CJK SC",serif'
+  c.fillStyle='#fff9e8';c.textAlign='center';c.textBaseline='middle'
+  c.fillText(gameName+'  ·  '+rec.id+'期  ·  '+(rec.review?'模拟回顾 · ':'')+title+'  /  49图库',canvas.width/2,y+h/2,canvas.width-60)
+  return
+ }
  const art=rec.picks.art,N=art.numbers,T=art.tails,E=art.elements
  const Z=[...new Set(N.map(n=>animal(n,rec.date)))]
  const nums=(a,b)=>N.slice(a,b).map(pad).join(' ')
@@ -3490,8 +3690,8 @@ function illustrated(root,add,reports){
   return
  }
  const grid=add(box,'div','artGrid')
- const titles=['书童解肖','六合特肖','皇道五行','典故解码','新图挂牌','济公解诗','六肖18码','玉女心经','八仙神算','白姐透码','周公解梦','老子悟道','神算子','刘伯温·推背图','诸葛·神算','鬼谷子']
- for(const no of [1,4,2,3,6,7,5,8,9,10,11,12,13,14,15,16]){
+ const titles=['书童解肖','六合特肖','皇道五行','典故解码','新图挂牌','济公解诗','六肖18码','玉女心经','八仙神算','白姐透码','周公解梦','老子悟道','神算子','刘伯温·推背图','诸葛·神算','鬼谷子','雁寄锦书','喜鹊报春','梅花密语','竹简玄机','财神送宝','钟馗镇肖','金榜题名','花灯藏谜','教师课堂','女佣蜜语']
+ for(const no of order100("art",titles.length).map(i=>i+1)){
   if(!enabled[no-1])continue
   const title=titles[no-1],card=add(grid,'figure','artFigure'),cap=add(card,'figcaption','')
   add(cap,'strong','',title)
@@ -3526,10 +3726,98 @@ function illustrated(root,add,reports){
    atlas.onload=()=>{img.src=no===9?'/api?duo=12':'/api?scholar=1'}
    atlas.onerror=img.onerror
    atlas.src='/api?scholar=2'
-  }else img.src=no===10?'/api?duo='+(artwork.bai??((artwork.numbers[8]+artwork.tails[4])%12)):no===4?'/api?story='+storyIndex(artwork):no===5?'/api?festival='+scene:no===8?'/api?portraits=1':'/api?art='+(no===6?63:no===3?64:no===2?65:no===7?66:no)
+  }else img.src=no>=25?'/api?art='+photo100(artwork,no):no===10?'/api?duo='+(artwork.bai??((artwork.numbers[8]+artwork.tails[4])%12)):no===4?'/api?story='+storyIndex(artwork):no===5?'/api?festival='+scene:no===8?'/api?portraits=1':'/api?art='+(no===6?63:no===3?64:no===2?65:no===7?66:no>=17?100+no:no)
  }
 }
 
+function extraResult(k,i,r){
+ const v=r.picks?.[k]?.[i],n=r.result,z=n?animal(n,r.date):'',d=Math.ceil(n/7),t=n%10,h=Math.floor(n/10),odd=n%2?'单':'双',big=n>24?'大':'小'
+ const lines=[],done=!!n
+ let verdict='',hit=false
+ const line=(label,a,check,fmt=String)=>{
+  const tokens=a.map(x=>[fmt(x),done&&check(x)])
+  lines.push([label,tokens])
+  return tokens.some(x=>x[1])
+ }
+ if(!v)return {lines,verdict:'暂无资料'}
+ if(k==='ranges'){
+  const target=[n,n,d,t,t,h][i]
+  hit=line('',v,x=>x===target,i<2?pad:String)
+ }else if(k==='sums'){
+  if(i===1||i===2){
+   const a=line('',[v[0]],x=>x===odd),b=line('',v.slice(1),x=>x===(i===1?t:z),x=>x+(i===1?'尾':''))
+   hit=a&&b
+  }else hit=line('',v,x=>x===(i===0?big+odd:i===3?((h+t)%2?'单':'双'):h+t>=7?'大':'小'))
+ }else if(k==='kind'){
+  hit=line(v[0]+'肖',[...state.signKinds[i][v[0]]],x=>x===z)
+ }else if(k==='combo'){
+  if(i===1||i===2){
+   const signs=v.map(a=>a[0])
+   const nums=comboNumbers(v,r.date)
+   hit=signs.includes(z)
+   if(i===1){
+    for(const [j,l] of [[6,'六肖'],[4,'四肖'],[2,'二肖']])line(l,signs.slice(0,j),x=>x===z)
+    line('十二码',nums.flat().sort((a,b)=>a-b),x=>x===n,pad)
+   }else line('',signs,x=>x===z,x=>x+'['+nums[signs.indexOf(x)].map(pad).join('.')+']')
+   verdict=nums.flat().includes(n)?'肖码中':hit?'肖中':'未中'
+  }else if(i===3){
+   hit=line('',v,x=>x===z||x==='前'&&'鼠牛虎兔龙蛇'.includes(z)||x==='后'&&'马羊猴鸡狗猪'.includes(z))
+  }else if(i>=4){
+   const a=line(i===6?'天':'家',v.slice(0,v.length/2),x=>x===z)
+   const b=line(i===6?'地':'野',v.slice(v.length/2),x=>x===z)
+   hit=a||b
+  }else hit=line('',v,x=>x===z)
+ }else if(k==='flat'){
+  const found=new Set((r.draw||[]).map(x=>i===1?x%10:animal(x,r.date)))
+  hit=line('',v,x=>found.has(x),x=>x+(i===1?'尾':''))
+  verdict='中'+v.filter(x=>found.has(x)).length+(i===1?'尾':'肖')
+ }else{
+  const target=[d,h+odd,pickAnswer(r,'traits',0),z,z,pickAnswer(r,'traits',3),n,h,t,pickAnswer(r,'traits',10),n,t][i]
+  hit=!line('杀',v,x=>x===target,x=>[6,10].includes(i)?pad(x):x+(['段','','','','','','','头','尾','','','尾'][i]))
+ }
+ return {lines,hit,verdict:done?((k==='flat'?'':z+pad(n)+' · ')+(verdict||(hit?'准':'错'))):'待开奖'}
+}
+function extraCards(index,cards,add,reports,recent){
+ for(const [k,[group,...names]] of Object.entries(state.extraGroups||{})){
+  if(!reports.enabled[k]?.some(Boolean))continue
+  const row=add(index,'div','materialLine')
+  add(row,'b','',group)
+  const links=add(row,'div','materialLinks')
+  order100(k,names.length).forEach(i=>{
+   const name=names[i]
+   if(!reports.enabled[k][i])return
+   const card=add(cards,'div','forecastCard extra95 '+k)
+   card.id='material-'+k+i
+   add(links,'a','',name).href='#'+card.id
+   const title=add(card,'div','materialTitle')
+   add(title,'span','','❖');add(title,'strong','',name);add(title,'span','','❖')
+   if(k==='ranges'&&i===2||k==='avoid'&&i===0){
+    const legend=add(card,'div','segments95')
+    for(let j=1;j<=7;j++)add(legend,'span','',j+'段 '+pad(j*7-6)+'–'+pad(j*7))
+   }
+   if(k==='flat')add(card,'div','rule95','按全部七球核对，同类只计一次')
+   if(k==='sums'&&i>2)add(card,'div','rule95','合数为十位与个位之和'+(i===4?'，1–6 小，7–13 大':''))
+   if(k==='combo'&&i===3)add(card,'div','rule95','前 · 鼠牛虎兔龙蛇　后 · 马羊猴鸡狗猪')
+   function show(r,next){
+    const {lines,verdict,hit}=extraResult(k,i,r)
+    const wide=k==='ranges'&&i<2||k==='combo'&&(i===1||i===2)
+    const box=add(card,'div','row95'+(next?' pending95':'')+(wide?' wide95':''))
+    const id=add(box,'b','',r.id+'期')
+    if(r.picks?.simExtra?.includes(k+i))add(id,'small','','模拟回测')
+    const body=add(box,'div','tokens95')
+    for(const [label,tokens] of lines){
+     const line=add(body,'div','set95')
+     if(label)add(line,'small','',label)
+     for(const [text,match] of tokens)add(line,match?'mark':'span','',text)
+    }
+    add(box,'b',next?'':hit?'yes95':'no95',verdict)
+   }
+   if(reports.idle||reports.today.result||reports.waiting)add(card,'div','forecastWait',reports.idle||'下期资料将在北京时间 '+pad(reports.releaseHour)+':00 公开')
+   else show(reports.today,true)
+   for(const r of recent)show(r,false)
+  })
+ }
+}
 function interleaveArt(root,add){
  const section=root.querySelector('.artSection')
  if(!section)return
@@ -3556,18 +3844,19 @@ function interleaveArt(root,add){
   add(links,'a','',title).href='#'+card.id
  })
  if(!grid)return
- const groups=['animals','numbers','traits'].map(k=>grid.querySelector('.forecastCard.'+k)).filter(Boolean)
+ const groups=['animals','numbers','traits',...Object.keys(state.extraGroups||{})].map(k=>grid.querySelector('.forecastCard.'+k)).filter(Boolean)
  const period=section.querySelector('.recHead small').textContent.split(' · ')[0]
  for(const card of figures){
   const title=card.querySelector('figcaption strong')
   add(title,'small','',' · '+period)
  }
- // Start immediately after the directory. Reserve pairs for later gaps.
+ // Start immediately after the directory. Keep one card for later gaps whenever possible.
  let offset=0
  for(let i=0;i<groups.length;i++){
   const left=figures.length-offset
-  if(left<2&&i>0)break
-  const n=left<4?left:left>=2*(groups.length-i)+1?3:2
+  if(!left)break
+  const gaps=groups.length-i
+  const n=left>gaps&&(i%2===0||left>=2*gaps)?2:1
   groups[i].before(...figures.slice(offset,offset+n))
   offset+=n
  }
@@ -3579,7 +3868,7 @@ function library(){
  if(!state?.reports)return
 
  const reports=state['reports'+(game||'')],links=state.info[1],root=$('#library')
- const fingerprint=JSON.stringify([game,reports,links,state.mixArt,state.sections,rows.slice(0,100).map(r=>[r.id,r.date,r.a,r.preset]),state.autoForum,state.forum,names()[game]])
+ const fingerprint=JSON.stringify([game,reports,links,state.columnOrder,state.mixArt,state.sections,rows.slice(0,100).map(r=>[r.id,r.date,r.a,r.preset]),state.autoForum,state.forum,names()[game]])
  if(lastReport===fingerprint)return
  lastReport=fingerprint
  root.replaceChildren()
@@ -3608,7 +3897,7 @@ function library(){
    const line=add(index,'div','materialLine')
    add(line,'b','',group)
    const links=add(line,'div','materialLinks')
-   const order=key==='animals'?[0,1,2,3,5,6,4,7]:key==='traits'?[0,1,2,3,4,5,6,7,8,9,10,13,11,12]:labels[key].map((_,i)=>i)
+   const order=order100(key,labels[key].length)
    for(const i of order){
     if(!reports.enabled[key][i])continue
     const label=labels[key][i],exclude=key==='animals'&&i===7
@@ -3683,6 +3972,7 @@ function library(){
     for(const rec of recent)renderPick(rec,false)
    }
   }
+  extraCards(index,cards,add,reports,recent)
  }
  if(state.mixArt)interleaveArt(root,add)
  renderAnalysis(root,add)
@@ -3751,6 +4041,7 @@ async function refresh(light=false){
   order=[0,4,1,2,3].filter(i=>i===0?state.settings.enabled!==false:i===4?state.xinya.enabled!==false:true)
   if(!order.includes(game)){game=order[0];page=1}
   if(light)draw();else render()
+  drawNotice()
   listenForChanges()
   if(updates.readyState===EventSource.CLOSED)wait=60000
   for(const job of [d.live,d.live4]){
@@ -3767,6 +4058,42 @@ async function refresh(light=false){
   if(queued){queued=false;refreshTimer=setTimeout(()=>refresh(),0)}
   else if(Number.isFinite(wait))refreshTimer=setTimeout(()=>refresh(!!state&&!retry),wait)
  }
+}
+function comboNumbers(v,date){
+   return v.map(([s,seed])=>{
+    const pool=Array.from({length:49},(_,j)=>j+1).filter(x=>animal(x,date)===s)
+    const a=seed%pool.length,b=(a+1+Math.floor(seed/pool.length)%(pool.length-1))%pool.length
+    return [pool[a],pool[b]].sort((x,y)=>x-y)
+   })
+}
+let noticeIssue=''
+function drawNotice(){
+ const r=state.reports.today,v=r.noticeCombo,c=state.settings
+ const dlg=$('#notice105')
+ if(!c.enabled||r.result||!v||v.length!==6||r.id==='—'||(state.live&&state.live.start<=state.now)){
+  if(dlg.open)dlg.close()
+  return
+ }
+ if(noticeIssue===r.id&&!dlg.open)return
+ if(game!==0||!$('#history').hidden||document.querySelector('dialog[open]:not(#notice105)'))return
+ const signs=v.map(x=>x[0]).join('　')
+ const numbers=comboNumbers(v,r.date).flat().sort((a,b)=>a-b).map(pad).join(' ')
+ const lines=[c.name,'开奖时间：每天 '+c.clock+' 开奖',r.id+'期 '+c.name+' 6肖12码',signs,numbers]
+ dlg.querySelectorAll('[data-line]').forEach((el,i)=>el.textContent=lines[i])
+ const copy=$('#copy105')
+ copy.onclick=async()=>{
+  const text=lines.join('\n')
+  try{
+   await navigator.clipboard.writeText(text)
+   copy.textContent='已复制'
+  }catch{
+   const tmp=document.createElement('textarea')
+   tmp.value=text;dlg.append(tmp);tmp.select()
+   if(document.execCommand('copy')){tmp.remove();copy.textContent='已复制'}
+   else copy.textContent='请手动复制'
+  }
+ }
+ if(!dlg.open){copy.textContent='复制弹窗内容';dlg.showModal();noticeIssue=r.id}
 }
 function render(){
  if(!state)return

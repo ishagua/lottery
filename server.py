@@ -279,9 +279,45 @@ MAIN_HOST='49tuku.ink'
 SITE_RATES=(80,50,60,70)
 import random
 THEME_STYLE={'mint':'朴素','jade':'朴素','classic':'混合型','spring':'华丽','night':'华丽'}
-PLAIN={'art':(0,1,3,5,10,11,13,14,15),'animals':(0,1,2,3),
+PLAIN={'art':(0,1,3,5,10,11,13,14,15,16,17,18,19,24),'animals':(0,1,2,3),
        'numbers':(0,1,2,3,4),'traits':(1,2,4,5,6,7,9)}
-GROUPS={**{k:len(v) for k,v in SIZES.items()},'art':16}
+EXTRA={
+ 'ranges':['头尾分段','36码中特','精准28码','五段中特','七尾中特','稳中八尾','精准四头'],
+ 'sums':['单双合数','三半单双','单双三尾','单双两肖','合数单双','合数大小'],
+ 'combo':['生肖组合','十肖中特','六肖十二码','八肖16码','前后三肖','家野两肖','家野四肖','天地四肖'],
+ 'kind':['生肖属性','男肖女肖','琴棋书画','文武生肖','草菜肉肖','红蓝绿肖'],
+ 'flat':['平特','平特一肖','平特一尾','平特二连','平特三连','复式连肖'],
+ 'avoid':['排除','绝杀一段','绝杀半头','暴杀一波','绝杀一肖','绝杀二肖','绝杀一行','绝杀八码','绝杀一头','绝杀二尾','砍杀一季','禁杀五码','绝杀一尾']}
+SIZES.update(ranges=[36,28,5,7,8,4],sums=[3,4,3,1,1],combo=[10,6,8,4,2,4,4],
+             kind=[1]*5,flat=[1,1,2,3,4],avoid=[1,1,1,1,2,1,8,1,2,1,5,1])
+KINDS=[
+ {'男':'鼠牛虎龙马猴狗','女':'兔蛇羊鸡猪'},
+ {'琴':'兔蛇鸡','棋':'鼠牛狗','书':'虎龙马','画':'羊猴猪'},
+ {'文':'鼠兔龙羊猴猪','武':'牛虎蛇马鸡狗'},
+ {'草':'牛兔马羊','菜':'鼠猴鸡猪','肉':'虎龙蛇狗'},
+ {'红':'鼠兔马鸡','蓝':'虎蛇猴猪','绿':'牛龙羊狗'}]
+def extra_pick(k,i,n,rng):
+    pick=rng.sample
+    if k=='ranges':
+        return sorted(pick([range(1,50),range(1,50),range(1,8),range(10),range(10),range(5)][i],n))
+    if k=='sums':
+        if not i:return pick(['小单','小双','大单','大双'],3)
+        return [rng.choice('大小' if i==4 else '单双')]+(pick(range(10),3) if i==1 else pick(SIGNS,2) if i==2 else [])
+    if k=='combo':
+        if i==0:return pick(SIGNS,n)
+        if i in (1,2):return [[z,rng.randrange(60)] for z in pick(SIGNS,n)]
+        if i==3:
+            side=rng.choice('前后')
+            return [side]+pick(SIGNS[6:] if side=='前' else SIGNS[:6],3)
+        a,b=('龙兔牛马猴猪','鼠虎蛇羊鸡狗') if i==6 else (HOME_SIGNS,WILD_SIGNS)
+        return pick(a,n//2)+pick(b,n//2)
+    if k=='kind':return [rng.choice(list(KINDS[i]))]
+    if k=='flat':return pick(range(10) if i==1 else SIGNS,n)
+    pools=[range(1,8),[str(h)+x for h in range(5) for x in '单双'],TRAITS[0],SIGNS,SIGNS,TRAITS[3],range(1,50),range(5),range(10),TRAITS[10],range(1,50),range(10)]
+    return sorted(pick(pools[i],n))
+
+PLAIN.update(ranges=(2,3,5),sums=(0,3,4),combo=(3,4,6),kind=(0,2,3),flat=(0,1,2),avoid=(0,3,5,7,9,11))
+GROUPS={**{k:len(v) for k,v in SIZES.items()},'art':26}
 COLUMN_STYLE={k+str(j):('朴素' if j in PLAIN[k] else '华丽')
               for k,n in GROUPS.items() for j in range(n)}
 
@@ -322,10 +358,87 @@ def apply_theme(profile,theme,manual):
     profile.update(theme=theme,manualColumns=manual,
                    columns=[k for k in COLUMN_STYLE if manual.get(k,k in base)])
 
+ART_NAMES=['书童解肖', '六合特肖', '皇道五行', '典故解码', '新图挂牌', '济公解诗', '六肖18码', '玉女心经', '八仙神算', '白姐透码', '周公解梦', '老子悟道', '神算子', '刘伯温·推背图', '诸葛·神算', '鬼谷子','雁寄锦书','喜鹊报春','梅花密语','竹简玄机','财神送宝','钟馗镇肖','金榜题名','花灯藏谜','教师课堂','女佣蜜语']
+
+def init_names(profiles):
+    rng=secrets.SystemRandom()
+    for p in profiles:
+        if 'columnOrder' not in p and p.get('expanded98') and p['columns']:
+            # Keep all old choices. Add the new art up to the revised quota.
+            fresh=['art24','art25']
+            if THEME_STYLE[p['theme']]=='华丽':fresh.reverse()
+            elif THEME_STYLE[p['theme']]=='混合型':rng.shuffle(fresh)
+            for field in ('columns','defaultColumns'):
+                if field in p:
+                    gap=max(0,(97*p['rate']+50)//100-len(p[field]))
+                    p[field].extend(k for k in fresh[:gap] if k not in p[field])
+        order=p.setdefault('columnOrder',{})
+        for k,size in GROUPS.items():
+            seq=order.get(k,[])
+            if sorted(seq)!=list(range(size)):
+                seq=list(range(size))
+                while seq==list(range(size)) or any(q.get('columnOrder',{}).get(k)==seq for q in profiles if q is not p):
+                    rng.shuffle(seq)
+                order[k]=seq
+    used=set()
+    pending=[]
+    for p in profiles:
+        name=p.get('siteName','').strip()
+        if name and name not in used:used.add(name)
+        else:pending.append(p)
+    for p in pending:
+        base=first_art_name(p) or ('主站' if p is profiles[0] else '子站')
+        name=base
+        n=1
+        while name in used:
+            n+=1
+            name=base+'·'+str(n)
+        p['siteName']=name
+        used.add(name)
+
+def first_art_name(profile):
+    for game in (0,4,1,2,3):
+        if game in (0,4) and state['settings' if game==0 else 'xinya'].get('enabled') is False:
+            continue
+        flags=art_flags(game)
+        for i in profile['columnOrder']['art']:
+            if flags[i] and 'art'+str(i) in profile['columns']:
+                return ART_NAMES[i]
+    return ''
+
+def valid_rate(value):
+    return type(value) is int and 20<=value<=100
+
 def init_sites():
     if 'siteProfiles' in state:
         for p,rate in zip(state['siteProfiles'],SITE_RATES):
-            p['rate']=rate
+            if not valid_rate(p.get('rate')):p['rate']=rate
+            if not p.get('expanded95'):
+                manual=overrides(p)
+                p.setdefault('defaultColumns',p['columns'][:])
+                add=[c for c in matched(p,p['theme']) if c.rstrip('0123456789') in EXTRA]
+                for field in ('columns','defaultColumns'):
+                    p[field]=list(dict.fromkeys(p[field]+add))
+                p.update(expanded95=True,manualColumns=manual)
+            if not p.get('expanded98'):
+                manual=overrides(p)
+                fresh=['art'+str(j) for j in range(16,24)]
+                if p['columns']:
+                    wanted=matched(p,p['theme'])
+                    random.Random(p.get('matchSeed') or str(p['columns'])).shuffle(fresh)
+                    style=THEME_STYLE[p['theme']]
+                    if style=='混合型':
+                        a,b=([k for k in fresh if COLUMN_STYLE[k]==t] for t in ('朴素','华丽'))
+                        order=[k for pair in zip(a,b) for k in pair]
+                    else:
+                        order=sorted(fresh,key=lambda k:COLUMN_STYLE[k]!=style)
+                    for field in ('columns','defaultColumns'):
+                        if field in p:
+                            count=min((8*p['rate']+50)//100,max(0,len(wanted)-len(p[field])))
+                            p[field].extend(order[:count])
+                p.update(expanded98=True,manualColumns=manual)
+        init_names(state['siteProfiles'])
+        save()
         return
     main=state['settings']['theme']
     themes=[main]+[v for v in THEMES if v!=main]
@@ -334,7 +447,9 @@ def init_sites():
         profile=dict(host=MAIN_HOST if not i else '',rate=p,matchSeed=secrets.token_hex(12),columns=[])
         apply_theme(profile,themes[i],{})
         profile['defaultColumns']=profile['columns'][:]
+        profile['expanded95']=profile['expanded98']=True
         profiles.append(profile)
+    init_names(profiles)
     state['siteProfiles']=profiles
     save()
 
@@ -362,13 +477,18 @@ def configure_sites(items):
         cols=item.get('columns',profile['columns'])
         require(type(cols)==list and all(type(k)==str and k in allowed for k in cols) and len(cols)==len(set(cols)))
         official=item.get('officialLinks',profile.get('officialLinks',True))
+        site_name=item.get('siteName',profile.get('siteName',''))
+        require(type(site_name)==str and len(site_name)<=20 and site_name.isprintable())
+        require(site_name.strip() and all(p['siteName']!=site_name.strip() for p in profiles))
+        rate=item.get('rate',profile['rate'])
+        require(valid_rate(rate))
         mix=item.get('mixArt',profile.get('mixArt',False))
         require(type(official) is bool and type(mix) is bool)
         contact=checked_contact(item['contact']) if 'contact' in item else profile.get('contact',state.get('contact',{}))
-        updated=dict(profile,contact=contact,host=host,defaultColumns=default,officialLinks=official,mixArt=mix)
+        updated=dict(profile,rate=rate,siteName=site_name.strip(),contact=contact,host=host,defaultColumns=default,officialLinks=official,mixArt=mix)
         manual=item.get('manualColumns',overrides(profile))
         require(type(manual)==dict and all(k in allowed and type(v)==bool for k,v in manual.items()))
-        if theme!=profile['theme'] or item.get('rematch') is True:
+        if rate!=profile['rate'] or theme!=profile['theme'] or item.get('rematch') is True:
             apply_theme(updated,theme,manual)
         else:
             if 'manualColumns' not in item:
@@ -396,7 +516,6 @@ def pick_key(base,game):
     name=base+str(game) if game else base
     return name if base in ('pickEnabled','releaseHour','artFlags','reports') else local_name(name)
 
-init_sites()
 def empty_sets(value):
     return {k:[value]*len(sizes) for k,sizes in SIZES.items()}
 
@@ -411,6 +530,7 @@ def flags(game=0):
         cfg['traits']=[active]*8
     for k in ('animals','traits'):
         cfg[k].extend([any(cfg[k])]*(len(SIZES[k])-len(cfg[k])))
+    for k in EXTRA:cfg.setdefault(k,[True]*len(SIZES[k]))
     return cfg
 
 def normalize(entry):
@@ -427,10 +547,14 @@ def normalize(entry):
     if entry:
         for k in ('animals','traits'):
             entry[k].extend([None]*(len(SIZES[k])-len(entry[k])))
+        for k in EXTRA:entry.setdefault(k,[None]*len(SIZES[k]))
     return entry
 
 def art_flags(game):
-    return (state.get(pick_key('artFlags',game),[])+[True]*16)[:16]
+    return (state.get(pick_key('artFlags',game),[])+[True]*26)[:26]
+
+init_sites()
+
 
 # Six independent illustrated templates per issue, one shuffled deck per game.
 ART_POEM_COUNT=300
@@ -499,7 +623,13 @@ def generate_art(game,date,future=False):
             used.add(state.get(pick_key('suggestions',other),{}).get(date,{}).get('art',{}).get('bai'))
         photo=rng.choice([x for x in range(25) if x!=12 and x not in used])
     extra=rng.sample([j for j in range(ART_POEM_COUNT) if j not in selected],12)
-    return dict(bai=photo,extraVerses=extra,story=story,festival=scene,portrait=portrait,verseIds=selected,secondHalf=rng.randrange(2),numbers=rng.sample(range(1,50),49),tails=rng.sample(range(10),10),
+    photos=[]
+    for j in range(2):
+        deck=state.setdefault(pick_key('photo100_'+str(j)+'_',game),[])
+        if not deck:
+            deck.extend(rng.sample(range(24),24))
+        photos.append(deck.pop())
+    return dict(photos100=photos,poetry100=rng.sample([j for j in range(ART_POEM_COUNT) if j not in selected+extra],2),seeds98=[rng.getrandbits(32) for _ in range(8)],bai=photo,extraVerses=extra,story=story,festival=scene,portrait=portrait,verseIds=selected,secondHalf=rng.randrange(2),numbers=rng.sample(range(1,50),49),tails=rng.sample(range(10),10),
                 elements=rng.sample(list('金木水火土'),5),poems=rng.sample(range(24),8))
 
 def separate_portraits(date):
@@ -565,7 +695,6 @@ def recommendations(now,game=0):
     date=datetime.datetime.fromtimestamp(now,CST).date().isoformat()
     archive=state.setdefault(pick_key('suggestions',game),{})
     entry=normalize(archive.get(date))
-    if game in GAMES and not state[GAMES[game][0]]['enabled']:return archive
     if entry and entry.get("art") and len(entry["traits"][11] or [])==16 and all(all(entry[k]) for k in SIZES):return archive
     issue=pick_issue(game,date)
     if not issue:return archive
@@ -598,7 +727,8 @@ def fill_missing(entry,simulated_at=None):
                     entry['edits']['traits11extra']=dict(at=simulated_at,label='模拟补齐'+label+'数组')
                 changed=True
             if not entry[k][i]:
-                if k=='traits' and i==13:
+                if k in EXTRA:entry[k][i]=extra_pick(k,i,n,rng)
+                elif k=='traits' and i==13:
                     entry[k][i]=rng.sample(HOME_SIGNS,3)+rng.sample(WILD_SIGNS,3)
                 elif k=='traits' and i==12:
                     entry[k][i]=[x+'头' for x in sorted(rng.sample(TRAITS[8],2))]+[x+'尾' for x in sorted(rng.sample(TRAITS[1],4))]
@@ -612,7 +742,7 @@ def fill_missing(entry,simulated_at=None):
 
 def edit_pick(data,now,game):
     k,i,day,a=data['key'],data['index'],data['date'],data['values']
-    require(k in SIZES and type(i)==int and 0<=i<len(SIZES[k]) and flags(game)[k][i])
+    require(k not in EXTRA and k in SIZES and type(i)==int and 0<=i<len(SIZES[k]) and flags(game)[k][i])
     require(type(a)==list and len(a)==SIZES[k][i] and len(set(a))==len(a))
     if k=='traits' and i==11:
         require(all(type(x)==int and 1<=x<=49 for x in a) and sum(x%2 for x in a)==8)
@@ -626,6 +756,7 @@ def edit_pick(data,now,game):
     rec=next((x for x in [reports['today']]+reports['recent'] if x['date']==day),None)
     require(rec and rec['id']==data['issue'])
     entry=rec['picks'] or dict(date=day,created=now,edits={},**empty_sets(None))
+    entry.pop('simExtra',None)
     old=entry[k][i]
     require(old==data['before'])
     key=k+str(i)
@@ -658,6 +789,8 @@ def report(now,admin=False,game=0):
         source=actual or (job if job and job['date']==date else None)
         issue=source['id'] if source else pick_issue(game,date) or archive.get(date,{}).get('issue','—')
         picks=normalize(archive.get(date))
+        if picks:
+            picks=dict(picks,simExtra=[k+str(j) for k in EXTRA for j in range(len(SIZES[k])) if picks.get('edits',{}).get(k+str(j),{}).get('simulated')])
         if picks and not admin:
             picks=dict(picks)
             picks.pop('legacyNine',None)
@@ -671,11 +804,11 @@ def report(now,admin=False,game=0):
                         picks['edits'].pop(k+str(i),None)
             picks.pop('edits')
         return dict(date=date,id=issue,picks=picks,
-                    result=actual['a'][-1] if actual else None,
+                    result=actual['a'][-1] if actual else None,draw=actual['a'] if actual else [],
                     preset=bool(actual and actual.get('preset')))
     day=today.isoformat()
     completed=sorted({r['date'] for r in state['rows'][game] if r['date']<=day},reverse=True)
-    if game not in GAMES or state[GAMES[game][0]]['enabled']:
+    if completed:
         changed=False
         for date in completed[:10]:
             entry=normalize(archive.get(date))
@@ -697,6 +830,8 @@ def report(now,admin=False,game=0):
     hour=release_hour(game)
     waiting=datetime.datetime.fromtimestamp(now,CST).hour<hour and not current['result']
     if waiting and not admin:current['picks']=None
+    if game==0 and not admin and not waiting and not current['result'] and current['picks'] and state['settings']['enabled']:
+        current['noticeCombo']=archive[day]['combo'][1]
     artPreview=None
     if game==2:
         plan=state.get('hkPlan',{})
@@ -843,9 +978,12 @@ SECTION_DEFAULTS=dict(analysis=True,sign=True,num=True,wave=True)
 def public(now,light=False,admin=False):
     advance(now)
     res=dict(now=now,revision=public_revision(now),timezone="UTC+08:00",settings=state['settings'],live=None,last=state['rows'][0][0]['id'] if state['rows'][0] else '')
+    res['columnOrder']=state['siteProfiles'][SITE.get()]['columnOrder']
+    res['siteName']=state['siteProfiles'][SITE.get()].get('siteName','')
     if not light:res['mixArt']=state['siteProfiles'][SITE.get()].get('mixArt',False)
     if not light:res.update(rows=state['rows'],info=state['info'],status=state['status'],reports=report(now,admin),reports4=report(now,admin,4),reports1=report(now,admin,1),reports2=report(now,admin,2),reports3=report(now,admin,3),contact=state['siteProfiles'][SITE.get()].get('contact',state.get('contact',{})))
     if not light:
+        res.update(extraGroups=EXTRA,signKinds=KINDS)
         res['revision']=public_revision(now)
         limit=res['forumLimit']=state.get('forumLimit',16)
         auto=state.get('autoForum',False)
@@ -1018,7 +1156,7 @@ def process(data,now,moderator=None):
         hour=data.get('releaseHour',release_hour(game))
         require(type(hour)==int and hour in (0,4,8,12,16,17))
         art=data.get('artFlags',art_flags(game))
-        require(type(art)==list and len(art) in (8,10,12,13,15,16) and all(type(x)==bool for x in art))
+        require(type(art)==list and len(art) in (8,10,12,13,15,16,24,26) and all(type(x)==bool for x in art))
         state[pick_key('artFlags',game)]=art+art_flags(game)[len(art):]
         state[pick_key('releaseHour',game)]=hour
         state[pick_key('pickEnabled',game)]=enabled
@@ -1108,6 +1246,103 @@ def ticker():
                 events.notify_all()
         time.sleep(.25)
 
+# Admin-only history imports. Remote requests never hold the draw lock.
+history_previews={}
+history_slot=threading.BoundedSemaphore(2)
+
+class NoHistoryRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,*args):
+        return None
+
+def download_history(url):
+    m=re.fullmatch(r'https://8691\.top/lottery/([1-9][0-9]{0,5})/?',url)
+    if not m:raise ValueError()
+    client=urllib.request.build_opener(NoHistoryRedirect())
+    client.addheaders=[("User-Agent","Mozilla/5.0"),("Accept","application/json")]
+    rows=[]
+    seen=set()
+    dates=set()
+    deadline=time.monotonic()+45
+    for page in range(1,101):
+        endpoint=f'https://8691.top/api/lottery/{m[1]}/history?page={page}&pageSize=100'
+        require(time.monotonic()<deadline)
+        with client.open(endpoint,timeout=10) as response:
+            obj=json.loads(response.read(2000000))
+        data=obj['data']
+        batch=data['list']
+        if page==1:total=data['total']
+        require(obj['code']==0 and type(total)==int and 0<total<=10000 and
+                data['total']==total and data['page']==page and data['pageSize']==100 and
+                len(batch)==min(100,total-len(rows)))
+        for x in batch:
+            require(x['status']=='drawn' and x.get('results_released',True) is True)
+            nums=x['draw_numbers']
+            require(len(nums['numbers'])==6 and len(nums['special'])==1)
+            raw=nums['numbers']+nums['special']
+            require(all(re.fullmatch('[0-9]{1,2}',str(n)) for n in raw))
+            day=x['draw_time'][:10]
+            issue=str(x['issue_number'])
+            if re.fullmatch('[0-9]{1,3}',issue):issue=day[:4]+issue.zfill(3)
+            row=dict(id=issue,date=day,a=list(map(int,raw)),auto=False)
+            require(valid_draw(row) and issue not in seen and day not in dates)
+            seen.add(issue)
+            dates.add(day)
+            rows.append(row)
+        if len(rows)==total:return sorted(rows,key=lambda r:r['date'],reverse=True)
+    raise ValueError()
+
+def history_request(data):
+    i=data.get('i')
+    if type(i)!=int or i not in GAMES:return dict(error='请选择可手动编辑的彩种')
+    preview=data['action']=='historyPreview'
+    if preview:
+        if not history_slot.acquire(False):return dict(error='下载任务繁忙，请稍后重试')
+        try:
+            rows=download_history(data['url'])
+        except Exception:
+            return dict(error='下载失败或数据不完整，请检查 8691.top 网址、期号、日期和号码。未写入。')
+        finally:history_slot.release()
+    with lock:
+        now=time.monotonic()
+        for k in list(history_previews):
+            if history_previews[k][0]<now:del history_previews[k]
+        old=state['rows'][i]
+        snapshot=json.dumps(old,sort_keys=True)
+        if preview:
+            token=secrets.token_urlsafe(24)
+            if len(history_previews)>=8:del history_previews[next(iter(history_previews))]
+            history_previews[token]=(now+900,i,snapshot,rows)
+            prior={r['id']:r for r in old}
+            details=[]
+            for r in rows:
+                before=prior.pop(r['id'],None)
+                kind='新增' if not before else '相同' if (before['a'],before['date'])==(r['a'],r['date']) else '不同'
+                details.append(dict(kind=kind,row=r,before=before))
+            return dict(token=token,details=details,local=list(prior.values()))
+        item=history_previews.pop(data.get('token'),None)
+        if not item or item[1]!=i or item[2]!=snapshot:return dict(error='预览失效或本地数据已变动，请重新下载')
+        rows=item[3]
+        job=state.get(GAMES[i][1])
+        if job and any(r['date']>=job['date'] or r['id']==job['id'] for r in rows):
+            return dict(error='与待开奖期次冲突，请检查预设')
+        prior={r['id']:r for r in old}
+        result=[]
+        for r in rows:
+            before=prior.pop(r['id'],None)
+            result.append(before if before and before['a']==r['a'] and before['date']==r['date'] else r)
+        if data.get('replaceAll') is not True:result.extend(prior.values())
+        if len({r['date'] for r in result})!=len(result):return dict(error='同一日期存在不同期号，请核对后再导入')
+        backup=Path('history-backups')/f'{i}-{time.time_ns()}.json'
+        try:
+            backup.parent.mkdir(exist_ok=True)
+            backup.write_text(snapshot)
+            state['rows'][i]=sorted(result,key=lambda r:r['date'],reverse=True)
+            save()
+        except OSError:
+            state['rows'][i]=old
+            return dict(error='备份或保存失败，未覆盖')
+        return dict(count=len(result),backup=str(backup))
+
 class Handler(BaseHTTPRequestHandler):
     def log_date_time_string(self):
         return datetime.datetime.now(CST).isoformat(timespec="seconds")
@@ -1143,7 +1378,7 @@ class Handler(BaseHTTPRequestHandler):
         site=site_number(self.headers.get('Host',''))
         if site is None:return self.send_error(421)
         if site and self.path.split('?')[0]=='/admin':return self.send_error(404)
-        art=re.fullmatch(r'/api[?]art=([1-8]|11|12|13|14|15|16|63|64|65|66)',self.path)
+        art=re.fullmatch(r'/api[?]art=([1-8]|11|12|13|14|15|16|1[789]|2[0-4]|11[789]|12[0-4]|2[0-3][0-9]|24[0-7]|63|64|65|66)',self.path)
         scene=re.fullmatch(r'/api[?]festival=([0-9]|1[01])',self.path)
         story=re.fullmatch(r'/api[?]story=([0-9]|[12][0-9]|3[0-5])',self.path)
         duo=re.fullmatch(r'/api[?]duo=([0-9]|1[0-9]|2[0-4])',self.path)
@@ -1175,9 +1410,18 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<=200000:raise ValueError()
             data=json.loads(self.rfile.read(n))
             require(type(data)==dict)
+            if data.get('action') in ('historyPreview','historyApply'):
+                if user or not secrets.compare_digest(password,key):raise PermissionError()
+                return self.reply(json.dumps(history_request(data)).encode())
             with lock:
                 if not user and secrets.compare_digest(password,key):
-                    result=process(data,time.time())
+                    if data.get('action')=='previewRate':
+                        i,rate=data['site'],data['rate']
+                        require(type(i) is int and 0<=i<4 and valid_rate(rate))
+                        profile=dict(state['siteProfiles'][i],rate=rate)
+                        result={t:matched(profile,t) for t in THEMES}
+                    else:
+                        result=process(data,time.time())
                 else:
                     account=state.get('moderators',{}).get(user)
                     if not account or not account['enabled'] or not secrets.compare_digest(account['digest'],staff_digest(key)):
