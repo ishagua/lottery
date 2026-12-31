@@ -3530,11 +3530,56 @@ function illustrated(root,add,reports){
  }
 }
 
+function interleaveArt(root,add){
+ const section=root.querySelector('.artSection')
+ if(!section)return
+ const figures=[...section.querySelectorAll('.artFigure')]
+ const grid=root.querySelector('.forecastGrid')
+ let index=root.querySelector('.materialIndex')
+ if(!figures.length){
+  if(grid)grid.parentNode.after(section)
+  return
+ }
+ if(!index){
+  section.querySelector('.recHead').id='material-index'
+  $('#jumpIndex').hidden=false
+  index=add(section,'div','materialIndex')
+  section.querySelector('.artGrid').before(index)
+ }
+ const line=add(index,'div','materialLine')
+ add(line,'b','','图文')
+ const links=add(line,'div','materialLinks')
+ figures.forEach((card,i)=>{
+  card.id='material-art-'+i
+  card.style.scrollMarginTop='16px'
+  const title=card.querySelector('figcaption strong').textContent
+  add(links,'a','',title).href='#'+card.id
+ })
+ if(!grid)return
+ const groups=['animals','numbers','traits'].map(k=>grid.querySelector('.forecastCard.'+k)).filter(Boolean)
+ const period=section.querySelector('.recHead small').textContent.split(' · ')[0]
+ for(const card of figures){
+  const title=card.querySelector('figcaption strong')
+  add(title,'small','',' · '+period)
+ }
+ // Start immediately after the directory. Reserve pairs for later gaps.
+ let offset=0
+ for(let i=0;i<groups.length;i++){
+  const left=figures.length-offset
+  if(left<2&&i>0)break
+  const n=left<4?left:left>=2*(groups.length-i)+1?3:2
+  groups[i].before(...figures.slice(offset,offset+n))
+  offset+=n
+ }
+ grid.append(...figures.slice(offset))
+ section.remove()
+}
+
 function library(){
  if(!state?.reports)return
 
  const reports=state['reports'+(game||'')],links=state.info[1],root=$('#library')
- const fingerprint=JSON.stringify([game,reports,links,state.sections,rows.slice(0,100).map(r=>[r.id,r.date,r.a,r.preset]),state.autoForum,state.forum,names()[game]])
+ const fingerprint=JSON.stringify([game,reports,links,state.mixArt,state.sections,rows.slice(0,100).map(r=>[r.id,r.date,r.a,r.preset]),state.autoForum,state.forum,names()[game]])
  if(lastReport===fingerprint)return
  lastReport=fingerprint
  root.replaceChildren()
@@ -3639,6 +3684,7 @@ function library(){
    }
   }
  }
+ if(state.mixArt)interleaveArt(root,add)
  renderAnalysis(root,add)
  if(state.forum?.length){
   const panel=add(root,'div','forum')

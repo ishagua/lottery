@@ -362,9 +362,10 @@ def configure_sites(items):
         cols=item.get('columns',profile['columns'])
         require(type(cols)==list and all(type(k)==str and k in allowed for k in cols) and len(cols)==len(set(cols)))
         official=item.get('officialLinks',profile.get('officialLinks',True))
-        require(type(official) is bool)
+        mix=item.get('mixArt',profile.get('mixArt',False))
+        require(type(official) is bool and type(mix) is bool)
         contact=checked_contact(item['contact']) if 'contact' in item else profile.get('contact',state.get('contact',{}))
-        updated=dict(profile,contact=contact,host=host,defaultColumns=default,officialLinks=official)
+        updated=dict(profile,contact=contact,host=host,defaultColumns=default,officialLinks=official,mixArt=mix)
         manual=item.get('manualColumns',overrides(profile))
         require(type(manual)==dict and all(k in allowed and type(v)==bool for k,v in manual.items()))
         if theme!=profile['theme'] or item.get('rematch') is True:
@@ -842,6 +843,7 @@ SECTION_DEFAULTS=dict(analysis=True,sign=True,num=True,wave=True)
 def public(now,light=False,admin=False):
     advance(now)
     res=dict(now=now,revision=public_revision(now),timezone="UTC+08:00",settings=state['settings'],live=None,last=state['rows'][0][0]['id'] if state['rows'][0] else '')
+    if not light:res['mixArt']=state['siteProfiles'][SITE.get()].get('mixArt',False)
     if not light:res.update(rows=state['rows'],info=state['info'],status=state['status'],reports=report(now,admin),reports4=report(now,admin,4),reports1=report(now,admin,1),reports2=report(now,admin,2),reports3=report(now,admin,3),contact=state['siteProfiles'][SITE.get()].get('contact',state.get('contact',{})))
     if not light:
         res['revision']=public_revision(now)

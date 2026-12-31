@@ -291,7 +291,13 @@ function fillSites(){
   support.style.marginTop='12px'
   support.innerHTML='<summary style="cursor:pointer">本站客服联系方式</summary><div class="grid"><label>微信<input data-help="wechat" maxlength="64"></label><label>QQ<input data-help="qq" maxlength="32"></label></div><label>其他联系方式或服务时间<textarea rows="2" data-help="other" maxlength="160"></textarea></label><p>仅在本站的悬浮客服窗口公开，留空的项目不显示。</p>'
   for(const field of support.querySelectorAll('[data-help]'))field.defaultValue=field.value=(s.contact??state.contact)?.[field.dataset.help]||''
-  area.before(footer,support)
+  const mix=footer.cloneNode(true)
+  mix.firstChild.className='mixArt'
+  mix.firstChild.checked=s.mixArt===true
+  mix.lastChild.textContent='一键混排资料栏目'
+  const hint=document.createElement('p')
+  hint.textContent='开启后，图文每组 2–3 栏，从资料目录下方开始，分别排在生肖、号码、综合之前，余下的放在最后。目录会增加图文快捷入口。'
+  area.before(footer,support,mix,hint)
   box.manual={...s.manualColumns}
   box.rematch=false
   const update=()=>{
@@ -337,7 +343,7 @@ function fillSites(){
  })
 }
 $('#saveSites').onclick=async()=>{
- const sites=Array.from($('#siteProfiles').children,box=>({manualColumns:box.manual,rematch:box.rematch,host:box.querySelector('input').value.trim().toLowerCase().replace(/\.$/,''),theme:box.querySelector('select').value,contact:Object.fromEntries(Array.from(box.querySelectorAll('[data-help]'),f=>[f.dataset.help,f.value.trim()])),officialLinks:box.querySelector('.officialToggle').checked,columns:Array.from(box.querySelectorAll('details input:checked'),c=>c.value)}))
+ const sites=Array.from($('#siteProfiles').children,box=>({mixArt:box.querySelector('.mixArt').checked,manualColumns:box.manual,rematch:box.rematch,host:box.querySelector('input').value.trim().toLowerCase().replace(/\.$/,''),theme:box.querySelector('select').value,contact:Object.fromEntries(Array.from(box.querySelectorAll('[data-help]'),f=>[f.dataset.help,f.value.trim()])),officialLinks:box.querySelector('.officialToggle').checked,columns:Array.from(box.querySelectorAll('details input:checked'),c=>c.value)}))
  // Do not overwrite another operator's contact changes when saving a theme.
  Array.from($('#siteProfiles').children).forEach((box,i)=>{
   if(Array.from(box.querySelectorAll('[data-help]')).every(f=>f.value===f.defaultValue))delete sites[i].contact
