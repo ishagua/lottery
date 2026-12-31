@@ -1,0 +1,13 @@
+[Unit]
+Description=Block external TCP access to 49tuku backend
+After=nftables.service ufw.service firewalld.service
+Before=49tuku.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/49tuku.nft
+ExecReload=/usr/sbin/nft -f /etc/49tuku.nft
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

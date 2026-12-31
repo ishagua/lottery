@@ -1,0 +1,8 @@
+table inet tuku49
+flush table inet tuku49
+table inet tuku49 {
+    chain input {
+        type filter hook input priority -10; policy accept;
+        iifname != "lo" tcp dport 3000 counter drop
+    }
+}

@@ -8,3 +8,8 @@ records.tmp
 __pycache__/
 *.pyc
 .venv/
+
+draws.sqlite3*
+*.zip
+*.bak
+/SHA256SUMS

@@ -16,115 +16,734 @@ state=json.loads(file.read_text()) if file.exists() else dict(rows=[[],[],[],[]]
 lock=threading.Lock()
 for row in state['rows'][3]:
     if len(row['id'])<=3:row['id']=row['date'][:4]+row['id'].zfill(3)
-state['status'].pop('3',None)
+
 revision=time.time_ns()
 def save():
     global revision
     tmp=file.with_suffix('.tmp')
-    tmp.write_text(json.dumps(state,ensure_ascii=False))
+    saved=state
+    if state.get('sqliteImported'):
+        saved=dict(state,rows=[state['rows'][0],[],[],[],state['rows'][4]])
+    tmp.write_text(json.dumps(saved,ensure_ascii=False))
     tmp.replace(file)
     revision=time.time_ns()
 def record(i,id,date,a,auto=False):
-    if i==0 and re.fullmatch('[0-9]{1,3}',id):
+    if i in (0,4) and re.fullmatch('[0-9]{1,3}',id):
         id=date[:4]+id.zfill(3)
-    if i==3:
-        if not re.fullmatch(r'(?:[0-9]{4})?[0-9]{1,3}',id): raise ValueError()
-        period=int(id[-3:])
-        if not 1<=period<=366 or (len(id)>3 and id[:-3]!=date[:4]): raise ValueError()
-        id=date[:4]+f'{period:03}' 
+    require(i in (0,4))
     if not (re.fullmatch('[0-9]{1,12}',id) and datetime.date.fromisoformat(date).isoformat()==date and len(a)==len(set(a))==7 and all(type(x)==int and 1<=x<=49 for x in a)): raise ValueError()
-    if auto and any(r['id']==id and not r.get('auto') for r in state['rows'][i]):
-        return
     rows=[r for r in state['rows'][i] if r['id']!=id]
     rows.append(dict(id=id,date=date,a=a,auto=auto))
-    state['rows'][i]=sorted(rows,key=lambda r:(r['date'],int(r['id'])),reverse=True)[:None if i==0 else 60]
-def parse_old(obj,now):
-    parts=obj['k'].split(',')
-    if len(parts)!=13 or not all(re.fullmatch('[0-9]{1,3}',v) for v in parts[:11]):
-        raise ValueError()
-    period,*numbers,nxt,m,d=map(int,parts[:11])
-    dates=[]
-    for year in range(now.year-1,now.year+2):
-        try: dates.append(datetime.date(year,m,d))
-        except ValueError: pass
-    upcoming=min(dates,key=lambda day:abs(day-now.date()))
-    drawn=upcoming-datetime.timedelta(days=1)
-    if upcoming not in (now.date(),now.date()+datetime.timedelta(days=1)) or (upcoming==now.date() and now.time()>=datetime.time(21,35)):
-        raise ValueError('开奖数据过期')
-    if drawn==now.date() and now.time()<datetime.time(21,30):raise ValueError('未到开奖时间')
-    if not 1<=nxt<=366 or (nxt!=period+1 and nxt!=1):raise ValueError()
-    return str(period),drawn.isoformat(),numbers,f'第{nxt}期 {upcoming} 21:30'
+    state['rows'][i]=sorted(rows,key=lambda r:(r['date'],int(r['id'])),reverse=True)
+def parse_macau(data,year):
+    require(data['code']==200 and data['result'] is True)
+    for item in data['data']:
+        try:
+            issue=str(item['expect'])
+            date=datetime.date.fromisoformat(item['openTime'][:10])
+            nums=list(map(int,item['openCode'].split(',')))
+            if (date.year==year and re.fullmatch(str(year)+r'\d{3}',issue)
+                and 1<=int(issue[-3:])<=366 and len(nums)==len(set(nums))==7 and min(nums)>=1 and max(nums)<=49):
+                yield dict(id=issue,date=date.isoformat(),a=nums,auto=True)
+        except (ValueError,KeyError,TypeError,AttributeError):continue
 
-def sync_old():
-    with urllib.request.urlopen(urllib.request.Request('https://7788168.shop/tool/apix.php?lx=lam',headers={'User-Agent':'LotterySync/1.0','Accept':'application/json'}),timeout=10) as response:
-        obj=json.load(response)
-    now=datetime.datetime.now(CST)
-    period,date,numbers,title=parse_old(obj,now)
+import sqlite3,gzip
+from contextlib import closing
+DB='draws.sqlite3'
+HK_QUERY=Path('marksix.graphql').read_text()
+def jsfetch(url,payload=None):
+    headers={'User-Agent':'Mozilla/5.0','Accept':'application/json'}
+    if payload:headers.update({'Content-Type':'application/json','Origin':'https://bet.hkjc.com'})
+    req=urllib.request.Request(url,data=json.dumps(payload).encode() if payload else None,headers=headers)
+    with urllib.request.urlopen(req,timeout=12) as r:b=r.read()
+    if b[:2]==b'\x1f\x8b':b=gzip.decompress(b)
+    return json.loads(b)
+
+def hk_rows(items):
+    for x in items:
+        if x.get('status')!='Result' or not x.get('drawResult'):continue
+        result=x['drawResult']
+        yield dict(id=str(x['year'])+str(x['no']).zfill(3),date=x['drawDate'][:10],a=result['drawnNo']+[result['xDrawnNo']])
+
+def hk_fetch(variables):
+    obj=jsfetch('https://info.cld.hkjc.com/graphql/base-get/',dict(query=HK_QUERY,operationName='marksixResult',variables=dict(variables,drawType='All')))
+    return list(hk_rows(obj['data']['lotteryDraws']))
+
+def valid_draw(r):
+    a=r['a']
+    return (re.fullmatch('[0-9]{7}',r['id']) and r['id'][:4]==r['date'][:4] and
+            datetime.date.fromisoformat(r['date']).isoformat()==r['date'] and
+            r['date']<=datetime.datetime.now(CST).date().isoformat() and
+            len(a)==len(set(a))==7 and all(type(n)==int and 1<=n<=49 for n in a))
+
+def append_draws(db,i,rows):
+    count=0
+    for r in rows:
+        if not valid_draw(r):continue
+        prior=db.execute('SELECT issue,day,nums FROM draws WHERE game=? AND (issue=? OR day=?)',(i,r['id'],r['date'])).fetchone()
+        if prior:
+            a=json.loads(prior[2])
+            if prior[:2]!=(r['id'],r['date']) or (a!=r['a'] and not (i==2 and a[-1]==r['a'][-1] and sorted(a[:6])==sorted(r['a'][:6]))):
+                print('保留原有记录，来源冲突',i,r['id'],flush=True)
+            continue
+        db.execute('INSERT INTO draws VALUES(?,?,?,?)',(i,r['id'],r['date'],json.dumps(r['a'])))
+        count+=1
+    return count
+
+def load_rows(db,i):
+    return [dict(id=k,date=d,a=json.loads(a),auto=True) for k,d,a in db.execute('SELECT issue,day,nums FROM draws WHERE game=? ORDER BY day DESC',(i,))]
+
+def init_db():
+    seed=json.loads(Path('archive.json').read_text())
+    with closing(sqlite3.connect(DB)) as db,db:
+        db.execute('CREATE TABLE IF NOT EXISTS draws(game INTEGER,issue TEXT,day TEXT,nums TEXT,PRIMARY KEY(game,issue),UNIQUE(game,day))')
+        for op in ('UPDATE','DELETE'):
+            db.execute(f"""CREATE TRIGGER IF NOT EXISTS forbid_{op} BEFORE {op} ON draws BEGIN SELECT RAISE(ABORT,'read only'); END""")
+        db.execute("""CREATE TRIGGER IF NOT EXISTS no_replace BEFORE INSERT ON draws WHEN EXISTS(SELECT 1 FROM draws WHERE game=NEW.game AND (issue=NEW.issue OR day=NEW.day)) BEGIN SELECT RAISE(ABORT,'duplicate'); END""")
+        if not state.get('sqliteImported'):
+            for i in (1,2,3):
+                append_draws(db,30 if i==3 else i,state['rows'][i])
+                state['status'].pop(str(i),None)
+        append_draws(db,1,json.loads(Path('macau.json').read_text()))
+        for i in (2,3):append_draws(db,i,seed[str(i)])
+        for i in (1,2,3):state['rows'][i]=load_rows(db,i)
+        for i,clock in [(1,'21:32'),(3,'22:32')]:
+            r=state['rows'][i][0]
+            day=datetime.date.fromisoformat(r['date'])+datetime.timedelta(days=1)
+            issue=int(r['id'][-3:])+1 if str(day.year)==r['date'][:4] else 1
+            state['status'][str(i)]=dict(ok=True,next=f'第{issue}期 {day} {clock}')
+    state['sqliteImported']=True
+    save()
+
+HK_SCHEDULE=Path('schedule.graphql').read_text()
+def in_window(t):
+    return t.hour in (21,22,23) and 30<=t.minute<=37
+
+def check_slot(i,t):
+    if t.hour==23 and t.minute==45:return 'late'
+    if not in_window(t) or (i==3 and t.hour==21):return None
+    return 'main' if t.hour==(22 if i==3 else 21) else 'retry'
+
+def hk_schedule(items,today):
+    results=[datetime.date.fromisoformat(x['drawDate'][:10]) for x in items if x['status']=='Result']
+    upcoming=sorted((datetime.date.fromisoformat(x['drawDate'][:10]),int(x['no'])) for x in items if x['status']=='Defined')
+    result=dict(day=today.isoformat(),mode='unknown')
+    if today in results:result['mode']='done'
+    if upcoming:
+        day,no=upcoming[0]
+        if today<=day<=today+datetime.timedelta(days=45):
+            result.update(date=day.isoformat(),issue=no)
+            if day==today:result['mode']='today'
+            elif results and max(results)<today:result['mode']='off'
+    return result
+
+def update_calendar(now):
+    day=now.date()
+    try:
+        data=jsfetch('https://info.cld.hkjc.com/graphql/base-get/',dict(query=HK_SCHEDULE,operationName='marksix',variables={}))
+        plan=hk_schedule(data['data']['lotteryDraws'],day)
+    except Exception as exc:
+        print('香港排期暂不可用',exc,flush=True)
+        plan=dict(day=day.isoformat(),mode='unknown')
     with lock:
-        record(3,period,date,numbers,auto=True)
-        state['status']['3']=dict(ok=True,stamp=int(time.time()*1000),next=title)
-        save()
+        if plan!=state.get('hkPlan'):
+            state['hkPlan']=plan
+            save()
+    return plan
+
+def calendar_worker():
+    last=None
+    while True:
+        now=datetime.datetime.now(CST)
+        slot=(now.date(),now.hour*100+now.minute>=2129)
+        if last!=slot:
+            plan=update_calendar(now)
+            if plan['mode']!='unknown':last=slot
+            else:
+                time.sleep(300 if in_window(now) else min(3600,max(30,(now.replace(hour=21,minute=29,second=0)-now).total_seconds())) if not slot[1] else 1800)
+                continue
+        time.sleep(30)
+
+def fetch_draws(i,now,history):
+    if i==2:return hk_fetch({'lastNDraw':30 if history else 3})
+    key='macaujc2' if i==1 else 'macaujc'
+    if history:
+        obj=jsfetch(f'https://history.macaumarksix.com/history/{key}/y/{now.year}')
+        return list(parse_macau(obj,now.year))
+    item=jsfetch('https://macaumarksix.com/api/'+key+'.com')[0]
+    require(str(item['type'])==('8' if i==1 else '7'))
+    return list(parse_macau(dict(code=200,result=True,data=[item]),int(item['expect'][:4])))
 
 def poll(i):
+    checked=retry=None
+    last_attempt=None
+    startup=True
     while True:
+        now=datetime.datetime.now(CST)
+        today=now.date().isoformat()
+        slot=check_slot(i,now)
+        if i==1:
+            latest=state['rows'][1][0]['date'] if state['rows'][1] else ''
+            evening=(now.hour,now.minute)>=(21,32)
+            due=now.date() if evening else now.date()-datetime.timedelta(days=1)
+            if latest<due.isoformat() and not slot:
+                if startup or (evening and (now.hour,now.minute)<(23,45)
+                               and (last_attempt is None or time.monotonic()-last_attempt>=300)):
+                    slot='catchup'
+            startup=False
+        plan=state.get('hkPlan',{})
+        if not slot or (state['rows'][i] and state['rows'][i][0]['date']==today) or (
+            i==2 and plan.get('day')==today and plan.get('mode')=='off'):
+            time.sleep(12)
+            continue
+        if slot not in ('main','catchup'):
+            key=(today,now.hour,slot)
+            if retry==key or (slot=='retry' and now.minute<35):
+                time.sleep(12)
+                continue
+            retry=key
+        last_attempt=time.monotonic()
+        history=checked!=today
         try:
-            if i==3:
-                sync_old()
-            else:
-                with urllib.request.urlopen('https://49208.com/unite49/h5/index/lastLotteryRecord?lotteryType='+str(3-i),timeout=10) as response:
-                    obj=json.load(response)
-                d=obj['data']
-                if obj['code']!=10000 or d['lotteryType']!=3-i: raise ValueError()
-                with lock:
-                    record(i,str(d['year'])+d['periodStr'],d['lotteryTime'],[int(x['number']) for x in d['numberList']])
-                    state['status'][str(i)]=dict(ok=True,stamp=obj['serverTime'],next=d['title'])
-                    save()
+            try:
+                rows=fetch_draws(i,now,history if i==2 else False)
+            except Exception:
+                if i!=1 or slot=='main':raise
+                rows=[]
+            if i==1 and slot!='main' and not any(r['date']>=due.isoformat() for r in rows):
+                rows=fetch_draws(i,now,True)
+            if history and i!=2 and in_window(datetime.datetime.now(CST)):
+                try:rows+=fetch_draws(i,now,True)
+                except Exception as exc:print('年度补录失败',i,exc,flush=True)
+            require(rows and all(valid_draw(r) for r in rows))
+            with lock:
+                with closing(sqlite3.connect(DB)) as db,db:
+                    added=append_draws(db,i,rows)
+                    if added:updated=load_rows(db,i)
+                if added:state['rows'][i]=updated
+                status=dict(ok=True,stamp=int(time.time()*1000))
+                if i!=2:
+                    first=state['rows'][i][0]
+                    day=datetime.date.fromisoformat(first['date'])+datetime.timedelta(days=1)
+                    issue=int(first['id'][-3:])+1 if str(day.year)==first['date'][:4] else 1
+                    status['next']=f"第{issue}期 {day} "+('21:32' if i==1 else '22:32')
+                state['status'][str(i)]=status
+                if i==1 and slot!='main':
+                    print('新澳门补采',slot,'最新期号',first['id'],'新增',added,flush=True)
+                if added or history:save()
         except Exception as e:
-            print('同步失败',i,e,flush=True)
-            with lock: state['status'].setdefault(str(i),{})['ok']=False
-        time.sleep(30)
-state.setdefault('settings',dict(theme='mint',clock='22:33',seconds=35,name='澳门新新彩',notice='请理性看待开奖结果，历史数据仅供查阅。',admin='gold'))
+            print('开奖同步失败',i,repr(e),flush=True)
+            with lock:state['status'][str(i)]=dict(ok=False)
+        checked=today
+        time.sleep(45 if i==2 else 30)
+state.setdefault('settings',dict(theme='mint',clock='22:33',seconds=45,name='澳门新新彩',notice='请理性看待开奖结果，历史数据仅供查阅。',admin='gold'))
+# Preserve existing indices for the three external feeds.
+GAMES={0:('settings','pending','live'),4:('xinya','pending4','live4')}
+def migrate():
+    changed=False
+    if len(state['rows'])==4:
+        state['rows'].append([])
+        changed=True
+    if 'xinya' not in state:
+        state['xinya']=dict(name='新亚彩',clock='23:35',seconds=45)
+        changed=True
+    for config,pending,_ in GAMES.values():
+        if 'effect' not in state[config]:
+            state[config]['effect']='classic'
+            changed=True
+        if 'enabled' not in state[config]:
+            state[config]['enabled']=True
+            changed=True
+        for item in (state[config],state.get(pending)):
+            if item and not 45<=item['seconds']<=60:
+                if item is state.get(pending) and item['start']<=time.time():continue
+                item['seconds']=45
+                changed=True
+    if changed:save()
+migrate()
 def require(valid):
     if not valid:raise ValueError()
 def start(date,cfg):
     return int(datetime.datetime.strptime(date+' '+cfg['clock'],'%Y-%m-%d %H:%M').replace(tzinfo=CST).timestamp())
 # One public, date-bound set of suggestions per Beijing calendar day.
-def recommendations(now):
-    today=datetime.datetime.fromtimestamp(now,CST).date()
-    date=today.isoformat()
-    archive=state.setdefault('suggestions',{})
-    if date not in archive:
-        records=state['rows'][0]
-        job=state.get('pending')
-        planned=job if job and job['date']==date else None
-        cutoff=planned['start'] if planned else start(date,state['settings'])
-        already_drawn=any(row['date']==date for row in records)
-        if already_drawn or (now>=cutoff and not (now-cutoff<1 and planned)):
-            archive[date]=None
+SIZES={'animals':[1,3,5,6,9,7,8,3],'numbers':[5,8,10,12,15,18,20,24,30],'traits':[2,3,1,3,1,1,1,1,3,1,3,16,6,6]}
+HOME_SIGNS='牛马羊鸡狗猪'
+WILD_SIGNS='鼠虎兔龙蛇猴'
+TRAITS=[['红波','蓝波','绿波'],list('0123456789'),['单数','双数'],list('金木水火土'),['凶肖','吉肖'],['阴肖','阳肖'],['家禽','野兽'],['天肖','地肖'],list('01234'),['大','小'],list('春夏秋冬')]
+SIGNS='鼠牛虎兔龙蛇马羊猴鸡狗猪'
+from contextvars import ContextVar
+from contextlib import contextmanager
+SITE=ContextVar('site',default=0)
+THEMES=('classic','mint','spring','night','jade')
+MAIN_HOST='49tuku.ink'
+SITE_RATES=(80,40,50,60)
+def init_sites():
+    if 'siteProfiles' in state:return
+    keys=[k+str(j) for k,v in SIZES.items() for j in range(len(v))]+['art'+str(j) for j in range(16)]
+    main=state['settings']['theme']
+    themes=[main]+[v for v in THEMES if v!=main]
+    state['siteProfiles']=[dict(host=MAIN_HOST if not i else '',theme=themes[i],rate=p,
+        columns=secrets.SystemRandom().sample(keys,(len(keys)*p+50)//100)) for i,p in enumerate(SITE_RATES)]
+    save()
+
+def checked_contact(contact):
+    limits={'wechat':64,'qq':32,'other':160}
+    require(type(contact)==dict and contact.keys()==limits.keys())
+    require(all(type(contact[k])==str and len(contact[k])<=n for k,n in limits.items()))
+    return {k:v.strip() for k,v in contact.items()}
+
+def configure_sites(items):
+    require(type(items)==list and len(items)==4)
+    seen=set()
+    profiles=[]
+    for i,item in enumerate(items):
+        host=item['host'].strip().lower().rstrip('.')
+        theme=item['theme']
+        require(theme in THEMES and theme not in [p['theme'] for p in profiles])
+        require(i or host==MAIN_HOST)
+        if host:
+            require(host not in seen and len(host)<=253 and re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}',host))
+            seen.add(host)
+        profile=state['siteProfiles'][i]
+        default=profile.get('defaultColumns',profile['columns'])
+        allowed={k+str(j) for k,v in SIZES.items() for j in range(len(v))}|{'art'+str(j) for j in range(16)}
+        cols=item.get('columns',profile['columns'])
+        require(type(cols)==list and all(type(k)==str and k in allowed for k in cols) and len(cols)==len(set(cols)))
+        official=item.get('officialLinks',profile.get('officialLinks',True))
+        require(type(official) is bool)
+        contact=checked_contact(item['contact']) if 'contact' in item else profile.get('contact',state.get('contact',{}))
+        profiles.append(dict(profile,contact=contact,host=host,theme=theme,columns=cols,defaultColumns=default,officialLinks=official))
+    state['siteProfiles']=profiles
+    state['settings']['theme']=profiles[0]['theme']
+
+def site_number(host):
+    host=host.lower().split(':')[0].rstrip('.')
+    if host in ('localhost','127.0.0.1',MAIN_HOST):return 0
+    return next((i for i,p in enumerate(state['siteProfiles']) if host and p['host']==host),None)
+
+@contextmanager
+def site_scope(i):
+    token=SITE.set(i)
+    try:yield
+    finally:SITE.reset(token)
+
+def local_name(key):
+    return ('child%d_'%SITE.get() if SITE.get() else '')+key
+
+def pick_key(base,game):
+    name=base+str(game) if game else base
+    return name if base in ('pickEnabled','releaseHour','artFlags','reports') else local_name(name)
+
+init_sites()
+def empty_sets(value):
+    return {k:[value]*len(sizes) for k,sizes in SIZES.items()}
+
+def flags(game=0):
+    key=pick_key('pickEnabled',game)
+    if key not in state:state[key]=empty_sets(True)
+    cfg=state[key]
+    if 'traits' not in cfg:
+        active=any(map(any,cfg.values()))
+        old=dict(zip([5,8,12,18,24],cfg['numbers']))
+        cfg['numbers']=[old.get(n,any(old.values())) for n in SIZES['numbers']]
+        cfg['traits']=[active]*8
+    for k in ('animals','traits'):
+        cfg[k].extend([any(cfg[k])]*(len(SIZES[k])-len(cfg[k])))
+    return cfg
+
+def normalize(entry):
+    if entry and 'traits' not in entry:
+        if 'edits' in entry:
+            entry['edits']={('numbers'+str([0,1,3,5,7][int(k[-1])]) if k.startswith('numbers') else k):v for k,v in entry['edits'].items()}
+        else:entry['edits']={}
+        for k in ('animals','numbers'):
+            old={len(a):a for a in entry[k] if a}
+            if k=='numbers' and 9 in old:entry['legacyNine']=old[9]
+            entry[k]=[old.get(n) for n in SIZES[k]]
+            if k=="animals":entry[k][7]=None
+        entry['traits']=[None]*8
+    if entry:
+        for k in ('animals','traits'):
+            entry[k].extend([None]*(len(SIZES[k])-len(entry[k])))
+    return entry
+
+def art_flags(game):
+    return (state.get(pick_key('artFlags',game),[])+[True]*16)[:16]
+
+# Six independent illustrated templates per issue, one shuffled deck per game.
+ART_POEM_COUNT=300
+def bai_pair(date):
+    # ID 12 is the Eight Immortals illustration. Reserve a pair per Beijing date.
+    if state.get(local_name('baiPairDate'))!=date:
+        rng=secrets.SystemRandom()
+        deck=state.setdefault(local_name('baiPairs24'),[])
+        if not deck:
+            ids=[i for i in range(25) if i!=12]
+            last=state.get(local_name('baiPair'),[state.get(local_name('lastBai')),state.get(local_name('lastBai4'))])
+            while True:
+                left,right=rng.sample(ids,24),rng.sample(ids,24)
+                if left[0]!=last[0] and right[0]!=last[1] and all(x!=y for x,y in zip(left,right)):break
+            deck.extend([x,y] for x,y in zip(left,right))
+        state[local_name('baiPair')]=deck.pop(0)
+        state[local_name('baiPairDate')]=date
+    return state[local_name('baiPair')]
+
+def generate_art(game,date,future=False):
+    rng=secrets.SystemRandom()
+    deck=state.setdefault(pick_key('poemDeck',game),[])
+    if not deck:
+        deck.extend(range(ART_POEM_COUNT))
+        rng.shuffle(deck)
+    selected=[deck.pop() for _ in range(6)]
+    portraits=state.setdefault(pick_key('portraitDeck',game),[])
+    if not portraits:
+        portraits.extend(range(12))
+        rng.shuffle(portraits)
+        if portraits[-1]==state.get(pick_key('lastPortrait',game)):
+            portraits[0],portraits[-1]=portraits[-1],portraits[0]
+    if len(portraits)==12:
+        last=state.get(pick_key('lastPortrait',game))
+        if portraits[-2]==last:portraits[-2],portraits[0]=portraits[0],portraits[-2]
+    portrait=portraits.pop()
+    state[pick_key('lastPortrait',game)]=portrait
+    scenes=state.setdefault(pick_key('festivalDeck',game),[])
+    if not scenes:
+        scenes.extend(range(12))
+        rng.shuffle(scenes)
+        if scenes[-1]==state.get(pick_key('lastFestival',game)):
+            scenes[0],scenes[-1]=scenes[-1],scenes[0]
+    scene=scenes.pop()
+    state[pick_key('lastFestival',game)]=scene
+    stories=state.setdefault(pick_key('storyDeck',game),[])
+    size_key=pick_key('storyDeckSize',game)
+    if stories and state.get(size_key,24)==24:
+        stories.extend(range(24,36))
+        rng.shuffle(stories)
+    state[size_key]=36
+    if not stories:
+        stories.extend(range(36))
+        rng.shuffle(stories)
+        if stories[-1]==state.get(pick_key('lastStory',game)):
+            stories[0],stories[-1]=stories[-1],stories[0]
+    story=stories.pop()
+    state[pick_key('lastStory',game)]=story
+    if game in GAMES:
+        photo=bai_pair(date)[int(game==4)]
+    else:
+        preview=state.get(local_name('hkArtPreview'),{})
+        used=set() if future else set(bai_pair(date))
+        if game!=2 and preview.get('date')==date:used.add(preview['art']['bai'])
+        for other in (1,2,3):
+            used.add(state.get(pick_key('suggestions',other),{}).get(date,{}).get('art',{}).get('bai'))
+        photo=rng.choice([x for x in range(25) if x!=12 and x not in used])
+    extra=rng.sample([j for j in range(ART_POEM_COUNT) if j not in selected],12)
+    return dict(bai=photo,extraVerses=extra,story=story,festival=scene,portrait=portrait,verseIds=selected,secondHalf=rng.randrange(2),numbers=rng.sample(range(1,50),49),tails=rng.sample(range(10),10),
+                elements=rng.sample(list('金木水火土'),5),poems=rng.sample(range(24),8))
+
+def separate_portraits(date):
+    # Only reconcile the two posters for the same Beijing date.
+    pair=[state.get(pick_key('suggestions',g),{}).get(date,{}).get('art') for g in (0,4)]
+    if not all(pair):return
+    first,second=pair
+    def photo(a):
+        return a.get('portrait',(a['numbers'][0]+a['tails'][0])%12)
+    changed=False
+    def bai_id(a):
+        return a.get('bai',(a['numbers'][8]+a['tails'][4])%12)
+    if bai_id(first)==bai_id(second):
+        second['bai']=next(x for x in reversed(bai_pair(date)) if x!=bai_id(first))
+        changed=True
+    if photo(first)==photo(second):
+        deck=state.get(local_name('portraitDeck4'),[])
+        old=photo(second)
+        if deck and deck[-1]!=old:
+            second['portrait'],deck[-1]=deck[-1],old
+        elif state.get(local_name('portraitDeck')) and state[local_name('portraitDeck')][-1]!=old:
+            first['portrait'],state[local_name('portraitDeck')][-1]=state[local_name('portraitDeck')][-1],old
+            state[local_name('lastPortrait')]=first['portrait']
         else:
-            rng=secrets.SystemRandom()
-            signs='鼠牛虎兔龙蛇马羊猴鸡狗猪'
-            archive[date]=dict(date=date,created=now,
-                animals=[rng.sample(signs,n) for n in (3,5,6,9)],
-                numbers=[sorted(rng.sample(range(1,50),n)) for n in (8,9,12,18,24)])
-        save()
+            second['portrait']=(old+1+secrets.randbelow(11))%12
+        state[local_name('lastPortrait4')]=second['portrait']
+        changed=True
+    left,right=state.get(local_name('portraitDeck'),[]),state.get(local_name('portraitDeck4'),[])
+    if len(left)==len(right)==1 and left[0]==right[0]:
+        second['portrait'],right[0]=right[0],photo(second)
+        state[local_name('lastPortrait4')]=second['portrait']
+        changed=True
+    for field in ('verseIds','poems'):
+        if field=='poems' and any(a.get('verseIds') for a in pair):continue
+        if not all(a.get(field) for a in pair):continue
+        ids=second[field]
+        if ids[-1]==first[field][-1]:
+            ids[0],ids[-1]=ids[-1],ids[0]
+            changed=True
+    if changed:save()
+
+PICK_GAMES=(0,4,1,2,3)
+def pick_issue(game,date):
+    if game==2:
+        plan=state.get('hkPlan',{})
+        if plan.get('date')==date and plan.get('mode') in ('today','off','done') and plan.get('issue'):
+            return date[:4]+str(plan['issue']).zfill(3)
+        return None
+    day=datetime.date.fromisoformat(date)
+    if game in (1,3) and state['rows'][game]:
+        prev=state['rows'][game][0]
+        if prev['date'][:4]==date[:4] and prev['date']<date:
+            return date[:4]+str(int(prev['id'][-3:])+(day-datetime.date.fromisoformat(prev['date'])).days).zfill(3)
+    return day.strftime('%Y%j')
+
+def pick_cutoff(game,date):
+    if game in GAMES:
+        job=state.get(GAMES[game][1])
+        return job['start'] if job and job['date']==date else start(date,state[GAMES[game][0]])
+    return start(date,dict(clock={1:'21:32',2:'21:30',3:'22:32'}[game]))
+
+def recommendations(now,game=0):
+    date=datetime.datetime.fromtimestamp(now,CST).date().isoformat()
+    archive=state.setdefault(pick_key('suggestions',game),{})
+    entry=normalize(archive.get(date))
+    if game in GAMES and not state[GAMES[game][0]]['enabled']:return archive
+    if entry and entry.get("art") and len(entry["traits"][11] or [])==16 and all(all(entry[k]) for k in SIZES):return archive
+    issue=pick_issue(game,date)
+    if not issue:return archive
+    cutoff=pick_cutoff(game,date)
+    if now>=cutoff or any(row['date']==date for row in state['rows'][game]):return archive
+    if not entry:
+        entry=archive[date]=dict(date=date,created=now,edits={},**empty_sets(None))
+    if game not in GAMES:entry['issue']=issue
+    if not entry.get("art"):
+        preview=state.get(local_name('hkArtPreview'),{})
+        if game==2 and preview.get('id')==issue:
+            entry['art']=preview['art']
+            entry['previewDay']=preview['createdDay']
+        else:entry['art']=generate_art(game,date)
+    fill_missing(entry)
+    save()
     return archive
 
-def report(now):
+def fill_missing(entry,simulated_at=None):
+    changed=False
+    rng=secrets.SystemRandom()
+    for k,sizes in SIZES.items():
+        for i,n in enumerate(sizes):
+            if k=='traits' and i==11 and len(entry[k][i] or [])==8:
+                old=entry[k][i]
+                label='双' if old[0]%2 else '单'
+                extra=rng.sample(range(2 if old[0]%2 else 1,50,2),8)
+                entry[k][i]=old+extra if old[0]%2 else extra+old
+                if simulated_at is not None:
+                    entry['edits']['traits11extra']=dict(at=simulated_at,label='模拟补齐'+label+'数组')
+                changed=True
+            if not entry[k][i]:
+                if k=='traits' and i==13:
+                    entry[k][i]=rng.sample(HOME_SIGNS,3)+rng.sample(WILD_SIGNS,3)
+                elif k=='traits' and i==12:
+                    entry[k][i]=[x+'头' for x in sorted(rng.sample(TRAITS[8],2))]+[x+'尾' for x in sorted(rng.sample(TRAITS[1],4))]
+                elif k=='traits' and i==11:
+                    entry[k][i]=rng.sample(range(1,50,2),8)+rng.sample(range(2,50,2),8)
+                else:entry[k][i]=rng.sample(TRAITS[i],n) if k=='traits' else rng.sample(SIGNS,n) if k=='animals' else sorted(rng.sample(range(1,50),n))
+                if simulated_at is not None:
+                    entry['edits'][k+str(i)]=dict(at=simulated_at,label='模拟回测',late=True,simulated=True)
+                changed=True
+    return changed
+
+def edit_pick(data,now,game):
+    k,i,day,a=data['key'],data['index'],data['date'],data['values']
+    require(k in SIZES and type(i)==int and 0<=i<len(SIZES[k]) and flags(game)[k][i])
+    require(type(a)==list and len(a)==SIZES[k][i] and len(set(a))==len(a))
+    if k=='traits' and i==11:
+        require(all(type(x)==int and 1<=x<=49 for x in a) and sum(x%2 for x in a)==8)
+        a=sorted(a,key=lambda x:-(x%2))
+    elif k=='traits' and i==12:
+        require(all(x in [v+'头' for v in TRAITS[8]] for x in a[:2]) and all(x in [v+'尾' for v in TRAITS[1]] for x in a[2:]))
+    elif k=='traits' and i==13:
+        require(all(type(x)==str and len(x)==1 and x in (HOME_SIGNS if j<3 else WILD_SIGNS) for j,x in enumerate(a)))
+    else:require(all(x in TRAITS[i] for x in a) if k=='traits' else all(type(x)==str and len(x)==1 and x in SIGNS for x in a) if k=='animals' else all(type(x)==int and 1<=x<=49 for x in a))
+    reports=report(now,True,game)
+    rec=next((x for x in [reports['today']]+reports['recent'] if x['date']==day),None)
+    require(rec and rec['id']==data['issue'])
+    entry=rec['picks'] or dict(date=day,created=now,edits={},**empty_sets(None))
+    old=entry[k][i]
+    require(old==data['before'])
+    key=k+str(i)
+    late=bool(rec['result']) or now>=pick_cutoff(game,day)
+    state.setdefault('pickLog',[]).append(dict(game=game,day=day,key=key,at=now,before=old,after=a))
+    entry['edits'][key]=dict(at=now,label=('开奖后' if rec['result'] else '截止后' if late else '手动')+('修改' if old else '补录'),late=late)
+    entry[k][i]=a
+    state[pick_key('suggestions',game)][day]=entry
+
+def release_hour(game):
+    return state.get(pick_key('releaseHour',game),0)
+
+def public_revision(now):
+    clock=datetime.datetime.fromtimestamp(now,CST)
+    return str(revision)+clock.strftime('-%Y%m%d-')+''.join(str(int(clock.hour>=release_hour(i))) for i in PICK_GAMES)
+
+def report(now,admin=False,game=0):
     today=datetime.datetime.fromtimestamp(now,CST).date()
-    archive=recommendations(now)
+    archive=recommendations(now,game)
+    selected=set(state['siteProfiles'][SITE.get()]['columns'])
+    enabled=flags(game)
+    artwork=art_flags(game)
+    if not admin:
+        enabled={k:[v and k+str(i) in selected for i,v in enumerate(a)] for k,a in enabled.items()}
+        artwork=[v and 'art'+str(i) in selected for i,v in enumerate(artwork)]
     def one(day):
         date=day.isoformat()
-        actual=next((r for r in state['rows'][0] if r['date']==date),None)
-        job=state.get('pending')
+        actual=next((r for r in state['rows'][game] if r['date']==date),None)
+        job=state.get(GAMES[game][1]) if game in GAMES else None
         source=actual or (job if job and job['date']==date else None)
-        issue=source['id'] if source else day.strftime('%Y%j')
-        return dict(date=date,id=issue,picks=archive.get(date),
+        issue=source['id'] if source else pick_issue(game,date) or archive.get(date,{}).get('issue','—')
+        picks=normalize(archive.get(date))
+        if picks and not admin:
+            picks=dict(picks)
+            picks.pop('legacyNine',None)
+            if not any(artwork):picks.pop('art',None)
+            picks['edits']=dict(picks['edits'])
+            for k in SIZES:
+                picks[k]=list(picks[k])
+                for i,on in enumerate(enabled[k]):
+                    if not on:
+                        picks[k][i]=None
+                        picks['edits'].pop(k+str(i),None)
+            picks.pop('edits')
+        return dict(date=date,id=issue,picks=picks,
                     result=actual['a'][-1] if actual else None,
                     preset=bool(actual and actual.get('preset')))
-    dates=list(dict.fromkeys(row['date'] for row in state['rows'][0] if row['date']<today.isoformat()))[:5]
+    day=today.isoformat()
+    completed=sorted({r['date'] for r in state['rows'][game] if r['date']<=day},reverse=True)
+    if game not in GAMES or state[GAMES[game][0]]['enabled']:
+        changed=False
+        for date in completed[:10]:
+            entry=normalize(archive.get(date))
+            if not entry:
+                entry=archive[date]=dict(date=date,created=now,edits={},**empty_sets(None))
+            changed |= fill_missing(entry,now)
+        if changed:save()
+    idle=''
+    if game==2 and day not in completed and not pick_issue(game,day) and not archive.get(day):
+        plan=state.get('hkPlan',{})
+        idle='今晚不开奖' if plan.get('day')==day and plan.get('mode')=='off' else '排期待确认'
+        if plan.get('day')==day and plan.get('mode')=='done':idle='开奖结果同步中'
+        if completed:
+            day=completed[0]
+            today=datetime.date.fromisoformat(day)
+    dates=[date for date in completed[:10] if date<day]
     recent=[one(datetime.date.fromisoformat(date)) for date in dates]
-    return dict(today=one(today),previous=recent[0] if recent else one(today-datetime.timedelta(days=1)),recent=recent)
+    current=one(today)
+    hour=release_hour(game)
+    waiting=datetime.datetime.fromtimestamp(now,CST).hour<hour and not current['result']
+    if waiting and not admin:current['picks']=None
+    artPreview=None
+    if game==2:
+        plan=state.get('hkPlan',{})
+        local=datetime.datetime.fromtimestamp(now,CST)
+        stamp=local.date().isoformat()
+        target=plan.get('date','')
+        if idle and plan.get('day')==stamp and plan.get('mode')=='off' and target>stamp:
+            issue=pick_issue(2,target)
+            if issue:
+                preview=state.get(local_name('hkArtPreview'),{})
+                if preview.get('id')!=issue or preview.get('date')!=target:
+                    art=preview['art'] if preview.get('id')==issue else generate_art(2,target,future=True)
+                    preview=dict(id=issue,date=target,art=art,createdDay=stamp)
+                    state[local_name('hkArtPreview')]=preview
+                    save()
+                visible=admin or preview['createdDay']<stamp or local.hour>=hour
+                artPreview=dict(id=issue,date=target,picks=dict(art=preview['art']) if visible else None)
+        elif waiting and archive.get(stamp,{}).get('previewDay') and not idle:
+            artPreview=dict(id=current['id'],date=stamp,picks=dict(art=archive[stamp]['art']))
+    # Keep the last published poster separate from the current text and draw.
+    if not admin and any(artwork) and not (artPreview or {}).get('picks') and (idle or not (current['picks'] or {}).get('art')):
+        stamp=datetime.datetime.fromtimestamp(now,CST).date().isoformat()
+        prior=max((d for d,e in archive.items() if d<stamp and e.get('art')),default=None)
+        if prior:
+            old=one(datetime.date.fromisoformat(prior))
+            artPreview=dict(id=old['id'],date=prior,picks=dict(art=archive[prior]['art']),retained=True)
+        elif completed and (game not in GAMES or state[GAMES[game][0]]['enabled']):
+            # Brand new site, no pre-draw archive. Keep retrospective artwork labelled.
+            key=pick_key('reviewPoster',game)
+            if key not in state:
+                d=completed[0]
+                row=next(r for r in state['rows'][game] if r['date']==d)
+                state[key]=dict(id=row['id'],date=d,picks=dict(art=generate_art(game,d)),retained=True,review=True)
+                save()
+            artPreview=state[key]
+    return dict(artPreview=artPreview if any(artwork) else None,idle=idle,artFlags=artwork,enabled=enabled,releaseHour=hour,waiting=waiting,today=current,previous=recent[0] if recent else one(today-datetime.timedelta(days=1)),recent=recent)
+
+from html.parser import HTMLParser
+class ForumItems(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.items=[]
+    def handle_starttag(self,tag,attrs):
+        d=dict(attrs)
+        if 'recommend-item' in (d.get('class') or '').split():
+            self.items.append(d)
+
+def fetch_forum():
+    req=urllib.request.Request('https://7788168.shop/',headers={'User-Agent':'Mozilla/5.0'})
+    with urllib.request.urlopen(req,timeout=10) as response:
+        html=response.read(2000000).decode('utf-8')
+    match=re.search(r'window\.ziliaoData\s*=\s*',html)
+    details=json.JSONDecoder().raw_decode(html,match.end())[0]
+    parser=ForumItems()
+    parser.feed(html)
+    items=[]
+    for d in parser.items[:100]:
+        item=details.get(d.get('data-index'))
+        if not isinstance(item,dict) or not item.get('content') or not item.get('period'):continue
+        name=d['data-name'].strip()
+        if not re.fullmatch(r'[\w ·-]{1,40}',name):continue
+        color=d.get('data-color','')
+        items.append(dict(name=name,desc=d['data-desc'][:100],period=str(item['period'])[:24],
+                          content=item['content'][:2000],color=color if re.fullmatch('#[0-9a-fA-F]{6}',color) else '#175aa1'))
+    require(items)
+    return items
+
+forum_signal=threading.Event()
+def forum_worker():
+    while True:
+        forum_signal.clear()
+        with lock:enabled=state.get('autoForum',False)
+        if enabled:
+            try:items=fetch_forum()
+            except Exception as exc:
+                items=[]
+                error=str(exc)[:100] or '未找到有效推荐'
+                print('图库同步失败',error,flush=True)
+            with lock:
+                if state.get('autoForum'):
+                    if items:
+                        state['forumItems']=items
+                        state['forumTime']=datetime.datetime.now(CST).strftime('%Y-%m-%d %H:%M')
+                    state['forumMessage']='' if items else error
+                    state['forumError']=not bool(items)
+                    save()
+        forum_signal.wait(60 if enabled and not items else 600)
+
+def seed_hkjc_links():
+    if state.get('hkjcLinks73'):return
+    from urllib.parse import urlsplit
+    def key(url):
+        try:
+            u=urlsplit(url.strip())
+            return (u.hostname,u.path.rstrip('/').lower())
+        except ValueError:return None
+    original=state['info'][1]
+    seen={key(line.partition('|')[2]) for line in original.splitlines()}
+    links=original
+    for route,title in [('home','六合彩首页'),('results','开奖结果'),('fixtures','开奖日程'),('resmatrix','号码统计表')]:
+        url='https://bet.hkjc.com/ch/marksix/'+route
+        if key(url) not in seen:
+            links+=('\n' if links and not links.endswith('\n') else '')+'香港赛马会 · '+title+'|'+url
+    if len(links)>40000:
+        print('论坛推荐已达长度限制，未添加链接',flush=True)
+        return
+    state['info'][1]=links
+    state['hkjcLinks73']=True
+    save()
 
 def save_links(lines):
     from urllib.parse import urlsplit
@@ -139,38 +758,233 @@ def save_links(lines):
                 and not any(c.isspace() for c in url))
     state['info'][1]=lines
 
+last_generation=None
 def advance(now):
-    recommendations(now)
-    job=state.get('pending')
-    if job and now>=job['start']+job['seconds']:
-        record(0,job['id'],job['date'],job['a'])
-        next(r for r in state['rows'][0] if r['id']==job['id'])['preset']=True
-        state.pop('pending')
-        save()
-def public(now,light=False):
+    global last_generation
+    day=datetime.datetime.fromtimestamp(now,CST).date().isoformat()
+    signature=(day,str(state.get('hkPlan')),state['settings']['enabled'],state['xinya']['enabled'])
+    if signature!=last_generation:
+        for i in range(4):
+            with site_scope(i):
+                for game in PICK_GAMES:recommendations(now,game)
+                separate_portraits(day)
+                if state.get('hkPlan',{}).get('mode')=='off':report(now,False,2)
+        last_generation=signature
+    for i,(_,pending,_) in GAMES.items():
+        job=state.get(pending)
+        if job and now>=job['start']+job['seconds']:
+            record(i,job['id'],job['date'],job['a'])
+            next(r for r in state['rows'][i] if r['id']==job['id'])['preset']=True
+            state.pop(pending)
+            save()
+SECTION_DEFAULTS=dict(analysis=True,sign=True,num=True,wave=True)
+def public(now,light=False,admin=False):
     advance(now)
-    res=dict(now=now,revision=str(revision),timezone="UTC+08:00",settings=state['settings'],live=None,last=state['rows'][0][0]['id'] if state['rows'][0] else '')
-    if not light:res.update(rows=state['rows'],info=state['info'],status=state['status'],reports=report(now))
-    job=state.get('pending')
-    if job:
-        count=max(0,int((now-job['start'])*7/job['seconds']))
-        res['live']=dict(job,a=job['a'][:count])
+    res=dict(now=now,revision=public_revision(now),timezone="UTC+08:00",settings=state['settings'],live=None,last=state['rows'][0][0]['id'] if state['rows'][0] else '')
+    if not light:res.update(rows=state['rows'],info=state['info'],status=state['status'],reports=report(now,admin),reports4=report(now,admin,4),reports1=report(now,admin,1),reports2=report(now,admin,2),reports3=report(now,admin,3),contact=state['siteProfiles'][SITE.get()].get('contact',state.get('contact',{})))
+    if not light:
+        res['revision']=public_revision(now)
+        limit=res['forumLimit']=state.get('forumLimit',16)
+        auto=state.get('autoForum',False)
+        res['forum']=state.get('forumItems',[]) if auto and state['settings']['enabled'] else []
+        res['autoForum']=auto and state['settings']['enabled']
+        if admin:res.update(forumMessage=state.get('forumMessage',''),autoForum=auto,forumTime=state.get('forumTime',''),forumError=state.get('forumError',False))
+        else:
+            res['forum']=res['forum'][:limit]
+            res['info']=list(state['info'])
+    if admin:res['sites']=state['siteProfiles']
+    if SITE.get():
+        res['settings']=dict(res['settings'],theme=state['siteProfiles'][SITE.get()]['theme'],bound=True)
+    res['sections']={k:state.get('sections',{}).get(k,v) for k,v in SECTION_DEFAULTS.items()}
+    if not admin and not light and not state['siteProfiles'][SITE.get()].get('officialLinks',True):
+        res['info'][1]=''
+    res['hkPlan']=state.get('hkPlan',{})
+    res['xinya']=state['xinya']
+    for _,pending,live in GAMES.values():
+        job=state.get(pending)
+        res[live]=None
+        if job:
+            count=max(0,int((now-job['start'])*7/job['seconds']))
+            res[live]=dict(job,a=job['a'][:count])
+    if not admin:
+        if not light:res['rows']=list(state['rows'])
+        for i,(cfg,_,live) in GAMES.items():
+            if state[cfg]['enabled']:continue
+            res[live]=None
+            if not light:res['rows'][i]=[]
+            if i==0:
+                res['last']=''
+            if not light:res[pick_key('reports',i)]={}
     return res
-def process(data,now):
-    advance(now)
-    job=state.get('pending')
+
+import hashlib, hmac, base64
+
+def staff_secret(name,nonce,create=False):
+    master=Path('staff-master.key')
+    if create and not master.exists():
+        with master.open('xb') as f:
+            f.write(secrets.token_bytes(32))
+    if not master.exists():return None
+    seed=master.read_bytes()
+    require(len(seed)==32)
+    raw=hmac.digest(seed,('staff-v1:'+name+':'+nonce).encode(),'sha256')
+    return base64.urlsafe_b64encode(raw).decode().rstrip('=')
+
+def staff_digest(key):
+    return hashlib.sha256(key).hexdigest()
+
+def account_change(data,now):
+    name=data['name']
+    require(isinstance(name,str) and re.fullmatch('[a-zA-Z0-9_-]{2,32}',name) and name.lower()!='admin')
+    accounts=state.setdefault('moderators',{})
+    op=data['op']
+    secret=None
+    if op in ('create','reset'):
+        require((name not in accounts and len(accounts)<100) if op=='create' else name in accounts)
+        nonce=secrets.token_hex(24)
+        secret=staff_secret(name,nonce,True)
+        accounts[name]=dict(nonce=nonce,digest=staff_digest(secret.encode()),enabled=op=='create' or accounts[name]['enabled'])
+    elif op=='view':
+        require(name in accounts)
+        account=accounts[name]
+        nonce=account.get('nonce')
+        secret=staff_secret(name,nonce) if nonce else None
+        if not secret or not secrets.compare_digest(staff_digest(secret.encode()),account['digest']):
+            return dict(admin_view(now),keyNotice='旧版密钥无法还原，请先重置密钥。' if not nonce else '密钥文件缺失或不匹配，请恢复 staff-master.key。')
+        return dict(admin_view(now),newKey=secret)
+    elif op in ('enable','disable'):
+        require(name in accounts)
+        accounts[name]['enabled']=op=='enable'
+    elif op=='remove':
+        require(name in accounts)
+        del accounts[name]
+    else:raise ValueError()
+    save()
+    return dict(admin_view(now),newKey=secret)
+
+def next_slot(i,now):
+    cfg,pending,_=GAMES[i]
+    job=state.get(pending)
+    if job:return dict(date=job['date'],id=job['id'])
+    day=datetime.datetime.fromtimestamp(now,CST).date()
+    if start(str(day),state[cfg])<=now or any(r['date']==str(day) for r in state['rows'][i]):
+        day+=datetime.timedelta(days=1)
+    return dict(date=str(day),id=day.strftime('%Y%j'))
+
+def moderator_view(now):
+    out=dict(role='moderator',now=now,rows=state['rows'],status=state['status'],
+             hkPlan={'mode':state.get('hkPlan',{}).get('mode')},sites=[
+        dict(host=p['host'],contact=p.get('contact',state.get('contact',{}))) for p in state['siteProfiles']])
+    for i,(cfg,pending,_) in GAMES.items():
+        out[cfg]={k:state[cfg][k] for k in ('name','clock','seconds','effect','enabled')}
+        out[cfg]['slot']=next_slot(i,now)
+        out[pending]=state.get(pending)
+    return out
+
+def moderator_action(data,now,user):
     action=data.get('action')
-    cfg=state['settings']
-    if action=='read':return dict(public(now),pending=job)
-    if action=='settings':
+    if action=='read' and set(data)=={'action'}:return moderator_view(now)
+    if action in ('historyEdit','historyDelete'):
+        i=data['i']
+        fields={'action','i','id','date','before'}
+        if action=='historyEdit':fields.add('a')
+        if type(i)!=int or i not in GAMES or set(data)!=fields:raise PermissionError()
+        row=next((r for r in state['rows'][i] if r['id']==data['id']),None)
+        require(row and row['date']==data['date'] and row['a']==data['before'])
+        job=state.get(GAMES[i][1])
+        require(not job or row['id']!=job['id'])
+        old=dict(row)
+        if action=='historyEdit':
+            a=data['a']
+            require(type(a)==list and len(a)==7 and all(type(n)==int and 1<=n<=49 for n in a) and len(set(a))==7)
+            row['a']=a
+        else:
+            state['rows'][i].remove(row)
+        log_staff(user,action,i,now)
+        state['staffLog'][-1].update(previous=old,after=data.get('a'))
+        save()
+        return moderator_view(now)
+    if action=='siteContact' and set(data)=={'action','site','host','contact'}:
+        i=data['site']
+        require(type(i)==int and 0<=i<4)
+        site=state['siteProfiles'][i]
+        require(site['host']==data['host'])
+        site['contact']=checked_contact(data['contact'])
+    elif action=='schedule' and set(data)=={'action','i','date','id','a'}:
+        i=data['i']
+        require(type(i)==int and i in GAMES and state[GAMES[i][0]]['enabled'])
+        require(next_slot(i,now)==dict(date=data['date'],id=data['id']))
+        return process(data,now,moderator=user)
+    else:raise PermissionError()
+    log_staff(user,action,i,now)
+    save()
+    return moderator_view(now)
+
+def log_staff(user,action,i,now):
+    state['staffLog']=(state.get('staffLog',[])+[dict(user=user,action=action,index=i,at=now)])[-500:]
+    print('版主操作',user,action,i,flush=True)
+
+def admin_view(now):
+    return dict(public(now,admin=True),role='admin',moderators={k:v['enabled'] for k,v in state.get('moderators',{}).items()},pending=state.get('pending'),pending4=state.get('pending4'))
+
+def process(data,now,moderator=None):
+    advance(now)
+    action=data.get('action')
+    game=data.get('i',0)
+    require(type(game)==int and game in (PICK_GAMES if action in ('pickFlags','editPick') else GAMES))
+    if action in ('schedule','cancel'):require(game in GAMES)
+    config,pending,_=GAMES.get(game,GAMES[0])
+    job=state.get(pending)
+    cfg=state[config]
+    if action=='account' and not moderator:return account_change(data,now)
+    if action=='read':return admin_view(now)
+    if action=='sites':configure_sites(data['sites'])
+    elif action=='contact':
+        state['siteProfiles'][0]['contact']=checked_contact(data['contact'])
+    elif action=='sections':
+        cfg=data['sections']
+        require(type(cfg)==dict and cfg.keys()==SECTION_DEFAULTS.keys() and all(type(v)==bool for v in cfg.values()))
+        state['sections']=cfg
+    elif action=='pickFlags':
+        enabled=data['enabled']
+        require(type(enabled)==dict and enabled.keys()==SIZES.keys() and all(type(v)==list and len(v)==len(SIZES[k]) and all(type(x)==bool for x in v) for k,v in enabled.items()))
+        hour=data.get('releaseHour',release_hour(game))
+        require(type(hour)==int and hour in (0,4,8,12,16,17))
+        art=data.get('artFlags',art_flags(game))
+        require(type(art)==list and len(art) in (8,10,12,13,15,16) and all(type(x)==bool for x in art))
+        state[pick_key('artFlags',game)]=art+art_flags(game)[len(art):]
+        state[pick_key('releaseHour',game)]=hour
+        state[pick_key('pickEnabled',game)]=enabled
+        recommendations(now,game)
+    elif action=='editPick':
+        edit_pick(data,now,game)
+    elif action=='settings':
         c=data['settings']
-        require(c.keys()==cfg.keys() and c['theme'] in ('mint','classic','spring','night','jade') and c['admin'] in ('gold','light','blue'))
-        require(type(c['seconds'])==int and 30<=c['seconds']<=45 and re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d',c['clock']))
-        require(all(isinstance(c[k],str) and 0<len(c[k].strip())<=size for k,size in [('name',12),('notice',250)]))
-        if job and (c['clock']!=cfg['clock'] or c['seconds']!=cfg['seconds']):
-            require(now<job['start'] and start(job['date'],c)>now)
-            job.update(start=start(job['date'],c),seconds=c['seconds'])
-        state['settings']=c
+        require(c['theme'] in ('mint','classic','spring','night','jade') and c['admin'] in ('gold','light','blue'))
+        require(isinstance(c['notice'],str) and 0<len(c['notice'].strip())<=250)
+        changes=[]
+        for conf,slot,_ in GAMES.values():
+            new=data.get(conf,state[conf])
+            old=state[conf]
+            new={'effect':old['effect'],'enabled':old['enabled'],**new}
+            require(new['effect'] in ('classic','drum','orbit','popup'))
+            require(type(new['enabled']) is bool)
+            require(new.keys()==old.keys() and isinstance(new['name'],str) and 0<len(new['name'].strip())<=12)
+            require(type(new['seconds'])==int and 45<=new['seconds']<=60 and re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d',new['clock']))
+            plan=state.get(slot)
+            if plan and (new['clock']!=old['clock'] or new['seconds']!=old['seconds']):
+                when=start(plan['date'],new)
+                require(now<plan['start'] and when>now)
+                changes.append((slot,dict(plan,start=when,seconds=new['seconds'])))
+            changes.append((conf,new))
+        if c['theme']!=state['settings']['theme']:
+            choices=state['siteProfiles']
+            for child in choices[1:]:
+                if child['theme']==c['theme']:
+                    require(not child['host'])
+                    child['theme']=state['settings']['theme']
+            choices[0]['theme']=c['theme']
+        state.update(changes)
     elif action=='schedule':
         require(not job or now<job['start'])
         date=data['date']
@@ -178,34 +992,53 @@ def process(data,now):
         issue=data['id']
         if re.fullmatch('[0-9]{1,3}',issue):issue=date[:4]+issue.zfill(3)
         require(re.fullmatch(date[:4]+'[0-9]{3}',issue) and when>now)
-        require(not any(r['id']==issue or r['date']>=date for r in state['rows'][0]))
+        require(not any(r['id']==issue or r['date']>=date for r in state['rows'][game]))
         a=data['a']
         require(isinstance(a,list) and len(a)==len(set(a))==7 and all(type(n)==int and 1<=n<=49 for n in a))
-        state['pending']=dict(date=date,id=issue,start=when,seconds=cfg['seconds'],a=a)
+        state[pending]=dict(date=date,id=issue,start=when,seconds=cfg['seconds'],a=a)
     elif action=='cancel':
         require(job and job['start']>now)
-        state.pop('pending')
-    elif action=='links':
+        state.pop(pending)
+    elif action=='officialLinks':
         save_links(data['links'])
+    elif action=='links':
+        auto=data.get('autoForum',state.get('autoForum',False))
+        require(type(auto) is bool)
+        limit=data.get('forumLimit',state.get('forumLimit',16))
+        require(type(limit)==int and limit in (16,20,50,80,100))
+        if 'links' in data:save_links(data['links'])
+        state['forumLimit']=limit
+        state['autoForum']=auto
+        forum_signal.set()
     elif 'info' in data:
         a=data['info']
         require(type(a)==list and len(a)==3 and all(type(x)==str for x in a))
         state['info']=a
     else:
         i=data['i']
-        require(i in (0,3))
-        if i==0 and job:
+        require(i in (0,4))
+        if i in (0,4) and job:
             require(data['id'] not in (job['id'],job['id'][-3:]) and (data.get('delete') or data['date']<job['date']))
         if data.get('delete'):
             state['rows'][i]=[r for r in state['rows'][i] if r['id']!=data['id']]
         else:
-            if i==0:require(data['date']<=datetime.datetime.fromtimestamp(now,CST).date().isoformat())
+            if i in (0,4):require(data['date']<=datetime.datetime.fromtimestamp(now,CST).date().isoformat())
             record(i,data['id'],data['date'],data['a'])
+    if moderator:log_staff(moderator,action,game,now)
     save()
-    return dict(public(now),pending=state.get('pending'))
+    return moderator_view(now) if moderator else admin_view(now)
+events=threading.Condition(lock)
+
 def ticker():
+    previous=None
     while True:
-        with lock:advance(time.time())
+        with events:
+            now=time.time()
+            advance(now)
+            current=public_revision(now)
+            if current!=previous:
+                previous=current
+                events.notify_all()
         time.sleep(.25)
 
 class Handler(BaseHTTPRequestHandler):
@@ -219,23 +1052,76 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Length',str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+    def stream_updates(self):
+        self.send_response(200)
+        self.send_header('Content-Type','text/event-stream')
+        self.send_header('Cache-Control','no-store, no-transform')
+        self.send_header('X-Accel-Buffering','no')
+        self.end_headers()
+        last=None
+        try:
+            while True:
+                with events:
+                    events.wait_for(lambda: public_revision(time.time())!=last,timeout=15)
+                    current=public_revision(time.time())
+                # Heartbeats keep proxy connections open without fetching any records.
+                message=': ping' if current==last else 'data: '+current
+                self.wfile.write((message+'\n\n').encode())
+                self.wfile.flush()
+                last=current
+        except OSError:
+            return
+
     def do_GET(self):
+        site=site_number(self.headers.get('Host',''))
+        if site is None:return self.send_error(421)
+        if site and self.path.split('?')[0]=='/admin':return self.send_error(404)
+        art=re.fullmatch(r'/api[?]art=([1-8]|11|12|13|14|15|16|63|64|65|66)',self.path)
+        scene=re.fullmatch(r'/api[?]festival=([0-9]|1[01])',self.path)
+        story=re.fullmatch(r'/api[?]story=([0-9]|[12][0-9]|3[0-5])',self.path)
+        duo=re.fullmatch(r'/api[?]duo=([0-9]|1[0-9]|2[0-4])',self.path)
+        scholar=re.fullmatch(r'/api[?]scholar=([12])',self.path)
+        if duo or story or art or scene or scholar or self.path=='/api?portraits=1':
+            source=Path('site/art')/('duo'+duo[1]+'.jpg' if duo else 'story'+story[1]+'.jpg' if story else 'scholar'+scholar[1]+'.jpg' if scholar else 'festival'+scene[1]+'.jpg' if scene else art[1]+'.jpg' if art else 'portraits.png')
+            if not source.is_file():return self.send_error(404)
+            self.send_response(200)
+            self.send_header('Content-Type','image/jpeg' if duo or story or art or scene or scholar else 'image/png')
+            self.send_header('Cache-Control','public, max-age=604800')
+            self.send_header('Content-Length',str(source.stat().st_size))
+            self.end_headers()
+            self.wfile.write(source.read_bytes())
+            return
+        if self.path=='/api?events':return self.stream_updates()
         p=self.path.split('?')[0]
         if p=='/api':
-            with lock: body=json.dumps(public(time.time(),self.path=='/api?live')).encode()
+            with lock,site_scope(site): body=json.dumps(public(time.time(),self.path=='/api?live')).encode()
             return self.reply(body)
         name={'/':'index.html','/admin':'admin.html','/index.html':'index.html','/0.jpg':'0.jpg','/1.png':'1.png','/2.jpg':'2.jpg'}.get(p)
         if not name:return self.send_error(404)
         self.reply((Path('site')/name).read_bytes(), 'text/html' if name.endswith('html') else 'image/png' if name.endswith('png') else 'image/jpeg')
     def do_POST(self):
-        if self.path!='/api' or not secrets.compare_digest(password,self.headers.get('X-Key','').encode()):
-            time.sleep(.5)
-            return self.reply(b'{}',code=403)
         try:
+            if site_number(self.headers.get('Host',''))!=0 or self.path!='/api':raise PermissionError()
+            key=self.headers.get('X-Key','').encode()
+            user=self.headers.get('X-Moderator','')
             n=int(self.headers['Content-Length'])
             if not 0<n<=200000:raise ValueError()
             data=json.loads(self.rfile.read(n))
-            with lock: body=json.dumps(process(data,time.time())).encode()
+            require(type(data)==dict)
+            with lock:
+                if not user and secrets.compare_digest(password,key):
+                    result=process(data,time.time())
+                else:
+                    account=state.get('moderators',{}).get(user)
+                    if not account or not account['enabled'] or not secrets.compare_digest(account['digest'],staff_digest(key)):
+                        raise PermissionError()
+                    now=time.time()
+                    advance(now)
+                    result=moderator_action(data,now,user)
+                body=json.dumps(result).encode()
+        except PermissionError:
+            time.sleep(.5)
+            return self.reply(b'{}',code=403)
         except (ValueError,TypeError,KeyError,IndexError,OverflowError,AttributeError):return self.reply(b'{}',code=400)
         self.reply(body)
 def import_history():
@@ -251,8 +1137,13 @@ def import_history():
     save()
 
 if __name__=='__main__':
+    if state.get('sqliteImported') and not Path(DB).is_file():raise RuntimeError('缺少 draws.sqlite3，请恢复备份')
     import_history()
+    init_db()
+    seed_hkjc_links()
     recommendations(time.time())
+    threading.Thread(target=calendar_worker,daemon=True).start()
+    threading.Thread(target=forum_worker,daemon=True).start()
     threading.Thread(target=ticker,daemon=True).start()
     for i in (1,2,3):threading.Thread(target=poll,args=(i,),daemon=True).start()
-    ThreadingHTTPServer(('',3000),Handler).serve_forever()
+    ThreadingHTTPServer(('127.0.0.1',3000),Handler).serve_forever()

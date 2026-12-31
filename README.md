@@ -1,30 +1,17 @@
-# 49 图库 v1.1.0
+# 49图库 v2.0
 
-四个彩种的开奖信息展示站，包含五套首页主题、三套管理界面主题、历史查询和定时逐球演示。预设演示按管理员选择的号码依次展示，动画不参与选号。网站使用 UTC+8。
+一个主站和三个子站共享开奖结果，各站可独立配置主题、资料栏目、客服及官网链接。主站的 /admin 提供管理员和版主两级权限。自动采集的三个彩种使用只追加的 SQLite 历史库。站内随机资料、预设演示与模拟记录不能作为官方开奖结果或预测依据。
 
-![五套首页主题](themes.jpg)
+**[详细部署、维护与回滚手册](DEPLOY.md)** · [v2.0 安装包](https://github.com/ishagua/lottery/releases/download/v2.0/49tuku-v2.0.zip)
 
-## 本地运行
+支持 Ubuntu 20.04 / 24.04、Debian 12 / 13 的 systemd 服务器。默认安装到 `/home/wwwroot/49tuku`。准备好四个解析到服务器的域名，允许公网访问 TCP 80、443，保留 SSH。以下命令供全新服务器的 root 使用。
 
-使用 Python 3.10 或更新版本，在项目目录执行 `python3 server.py`，访问 [首页](http://127.0.0.1:3000/) 或 [管理后台](http://127.0.0.1:3000/admin)。开发服务器默认监听所有网卡，请限制外部访问 3000 端口。
+```bash
+apt-get update
+apt-get install -y git python3 ca-certificates
+git clone --branch v2.0 --depth 1 https://github.com/ishagua/lottery.git /root/lottery-v2
+cd /root/lottery-v2
+bash install-49tuku.sh
+```
 
-首次启动自动生成管理密钥 `admin-key.txt` 和运行数据 `records.json`。请妥善备份并保持私密，不要将项目根目录作为静态站点公开。
-
-## 部署
-
-将项目放在 `/home/wwwroot/49tuku`，检查 `install-49tuku.sh` 后以 root 执行。脚本配置 systemd 并将后端限制为本机访问。按实际域名和证书路径调整 `49tuku.ink.conf`，通过 `nginx -t` 后重载 Nginx。
-
-已有对应 systemd 部署可使用 `upgrade-49tuku.sh`，该文件内嵌 v1.1.0 的应用快照，仅适用于此版本升级。升级前请备份站点。
-
-## 数据说明
-
-初始历史数据来自 [澳门新新彩历史页](https://7788168.shop/jilu/)，共 357 期。2026 年第 066 期缺失，第 084 期号码重复，均未导入。自动采集依赖第三方接口。生肖切换参考[香港天文台公历农历对照表](https://www.hko.gov.hk/tc/gts/time/conversion.htm)，内置 2024 至 2040 年春节日期。
-
-## v1.1.0 更新
-
-- 五套独立首页布局，均包含按农历年份更新的生肖号码图。
-- 澳门新新彩每日北京时间零点生成四组生肖和五组号码，推荐保存在本机运行数据中。
-- 开奖后只按特码及对应生肖核对，高亮命中项。支持回看此前五期，缺少开奖前推荐的期次不补造结果。
-- 后台可管理图库论坛链接及显示顺序。
-
-[查看近五期核对示例（测试数据）](five-example.png)
+按提示输入主域名和三个子域名。部署程序安装 Nginx、Certbot 和 nftables，配置 HTTPS 自动续期和 TCP 3000 外部访问拦截。已有站点请先阅读手册的备份与升级一节，重复运行安装程序只重绑域名及更新部署配置，不会更新旧站应用代码。
