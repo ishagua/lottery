@@ -41,7 +41,7 @@ apt-get update
 
 ```bash
 cd /root
-base=https://github.com/ishagua/lottery/releases/download/v2.3
+base=https://raw.githubusercontent.com/ishagua/lottery/master/dist/v2.3
 curl -fLO "$base/49tuku-v2.3.zip"
 curl -fLO "$base/SHA256SUMS"
 sha256sum -c SHA256SUMS
