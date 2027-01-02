@@ -869,56 +869,81 @@ def report(now,admin=False,game=0):
             artPreview=state[key]
     return dict(artPreview=artPreview if any(artwork) else None,idle=idle,artFlags=artwork,enabled=enabled,releaseHour=hour,waiting=waiting,today=current,previous=recent[0] if recent else one(today-datetime.timedelta(days=1)),recent=recent)
 
-from html.parser import HTMLParser
-class ForumItems(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.items=[]
-    def handle_starttag(self,tag,attrs):
-        d=dict(attrs)
-        if 'recommend-item' in (d.get('class') or '').split():
-            self.items.append(d)
+# Local forum. Only store permutations and switches, never a second issue archive.
+FORUM_NAMES='49图库 118图库 大赢家 大三巴 聚宝盆 澳利澳论坛 彩霸王 凤凰阁 百家园 通天论坛 铁算盘 状元红 金玉堂 紫竹轩 云中阁 福满堂 墨香阁 如意坊 春风楼 千里马 文昌阁 明月楼 星河馆 万象阁 碧水轩 青松堂 金桂坊 白云居 知秋阁 红梅社 龙门客栈 青云阁 莲花台 竹林居 松鹤堂 风雅集 听雨楼 八方汇 长乐坊 海棠阁 锦绣堂 银杏社 山海阁 观星台 风云榜 岭南居 桃源阁 百花园'.split()
+FORUM_LABELS={'animals': ['点金一肖', '招财三肖', '金榜五肖', '福星六肖', '乾坤九肖', '北斗七肖', '八方来财·八肖', '神算子·杀特三肖'], 'numbers': ['点金五码', '招财八码', '玄机10码', '发财12码', '聚宝15码', '狙杀18码', '金榜20码', '致富24码', '乾坤30码'], 'traits': ['玄机波色', '招财三尾', '乾坤单双', '金榜五行', '吉凶探肖', '阴阳秘肖', '家野争锋', '天地奇肖', '点金三头', '大小擂台', '四季来财', '单双夺金8码', '头尾双杀', '家野六侠']}
+FORUM_LABELS.update(art=ART_NAMES,**{k:v[1:] for k,v in EXTRA.items()})
+FORUM_IDS={k+str(i):(k,i) for k,n in GROUPS.items() for i in range(n)}
 
-def fetch_forum():
-    req=urllib.request.Request('https://7788168.shop/',headers={'User-Agent':'Mozilla/5.0'})
-    with urllib.request.urlopen(req,timeout=10) as response:
-        html=response.read(2000000).decode('utf-8')
-    match=re.search(r'window\.ziliaoData\s*=\s*',html)
-    details=json.JSONDecoder().raw_decode(html,match.end())[0]
-    parser=ForumItems()
-    parser.feed(html)
+def new_forum():
+    rng=secrets.SystemRandom()
+    return dict(enabled=True,limit=16,brands=rng.sample(range(48),48),order=rng.sample(list(FORUM_IDS),len(FORUM_IDS)))
+
+def forum_allowed():
+    return {k+str(i) for k,row in dict(flags(0),art=art_flags(0)).items() for i,on in enumerate(row) if on}
+
+def forum_order(config,profile,allowed):
+    # Keep established positions. Swap only overlaps that can be avoided.
+    order=[x for x in config['order'] if x in allowed]
+    shown=set(profile['columns'])
+    for size in (16,24,32):
+        spare=[j for j in range(len(order)-1,size-1,-1) if order[j] not in shown]
+        for j in reversed(range(min(size,len(order)))):
+            if not spare:break
+            if order[j] in shown:
+                candidate=spare.pop()
+                order[j],order[candidate]=order[candidate],order[j]
+    return order
+
+def sync_forums():
+    configs=state.get('localForums')
+    if not configs:
+        configs=state['localForums']=[new_forum() for _ in range(4)]
+    allowed=forum_allowed()
+    for c,p in zip(configs,state['siteProfiles']):
+        ordered=iter(forum_order(c,p,allowed))
+        c['order']=[next(ordered) if x in allowed else x for x in c['order']]
+
+def configure_forum(data):
+    i=data['site']
+    require(type(i)==int and 0<=i<4)
+    cfg=state['localForums'][i]
+    require(data['before']==cfg)
+    require(type(data['enabled'])==bool and type(data['limit'])==int and data['limit'] in (16,24,32))
+    require(sorted(data['brands'])==list(range(48)) and all(type(x)==int for x in data['brands']))
+    require(sorted(data['order'])==sorted(FORUM_IDS))
+    state['localForums'][i]={k:data[k] for k in ('enabled','limit','brands','order')}
+    sync_forums()
+
+def local_forum(report0):
+    idx=SITE.get()
+    c=state['localForums'][idx]
+    if not c['enabled'] or not state['settings']['enabled']:return []
+    archive=state.get(pick_key('suggestions',0),{})
+    current=report0['today']
+    day=current['date']
+    # Select only a published issue, even if a future issue already exists.
+    if not current['picks']:
+        day=max((d for d,e in archive.items() if d<day and e),default=None)
+    entry=normalize(archive.get(day))
+    if not entry:return []
+    period=current['id'] if day==current['date'] else next((r['id'] for r in state['rows'][0] if r['date']==day),pick_issue(0,day))
+    available=forum_allowed()
+    for col in list(available):
+        k,i=FORUM_IDS[col]
+        if not (entry.get('art') if k=='art' else entry[k][i]):available.remove(col)
     items=[]
-    for d in parser.items[:100]:
-        item=details.get(d.get('data-index'))
-        if not isinstance(item,dict) or not item.get('content') or not item.get('period'):continue
-        name=d['data-name'].strip()
-        if not re.fullmatch(r'[\w ·-]{1,40}',name):continue
-        color=d.get('data-color','')
-        items.append(dict(name=name,desc=d['data-desc'][:100],period=str(item['period'])[:24],
-                          content=item['content'][:2000],color=color if re.fullmatch('#[0-9a-fA-F]{6}',color) else '#175aa1'))
-    require(items)
+    for j,col in enumerate(forum_order(c,state['siteProfiles'][idx],available)[:c['limit']]):
+        k,i=FORUM_IDS[col]
+        brand=c['brands'][j]
+        edit=entry.get('edits',{}).get(col,{})
+        items.append(dict(name=FORUM_NAMES[brand],brand=brand,desc=FORUM_LABELS[k][i],k=k,i=i,
+            period=period,date=day,prior=day!=current['date'],note=edit.get('label',''),
+            value=None if k=='art' else entry[k][i]))
     return items
 
-forum_signal=threading.Event()
-def forum_worker():
-    while True:
-        forum_signal.clear()
-        with lock:enabled=state.get('autoForum',False)
-        if enabled:
-            try:items=fetch_forum()
-            except Exception as exc:
-                items=[]
-                error=str(exc)[:100] or '未找到有效推荐'
-                print('图库同步失败',error,flush=True)
-            with lock:
-                if state.get('autoForum'):
-                    if items:
-                        state['forumItems']=items
-                        state['forumTime']=datetime.datetime.now(CST).strftime('%Y-%m-%d %H:%M')
-                    state['forumMessage']='' if items else error
-                    state['forumError']=not bool(items)
-                    save()
-        forum_signal.wait(60 if enabled and not items else 600)
+sync_forums()
+save()
 
 def seed_hkjc_links():
     if state.get('hkjcLinks73'):return
@@ -978,6 +1003,7 @@ SECTION_DEFAULTS=dict(analysis=True,sign=True,num=True,wave=True)
 def public(now,light=False,admin=False):
     advance(now)
     res=dict(now=now,revision=public_revision(now),timezone="UTC+08:00",settings=state['settings'],live=None,last=state['rows'][0][0]['id'] if state['rows'][0] else '')
+    res['columnRate']=state['siteProfiles'][SITE.get()]['rate']
     res['columnOrder']=state['siteProfiles'][SITE.get()]['columnOrder']
     res['siteName']=state['siteProfiles'][SITE.get()].get('siteName','')
     if not light:res['mixArt']=state['siteProfiles'][SITE.get()].get('mixArt',False)
@@ -985,13 +1011,13 @@ def public(now,light=False,admin=False):
     if not light:
         res.update(extraGroups=EXTRA,signKinds=KINDS)
         res['revision']=public_revision(now)
-        limit=res['forumLimit']=state.get('forumLimit',16)
-        auto=state.get('autoForum',False)
-        res['forum']=state.get('forumItems',[]) if auto and state['settings']['enabled'] else []
-        res['autoForum']=auto and state['settings']['enabled']
-        if admin:res.update(forumMessage=state.get('forumMessage',''),autoForum=auto,forumTime=state.get('forumTime',''),forumError=state.get('forumError',False))
+        res['forum']=[]
+        if admin:
+            res.update(forumConfigs=state['localForums'],forumNames=FORUM_NAMES,forumLabels=FORUM_LABELS,forumAllowed=sorted(forum_allowed()))
         else:
-            res['forum']=res['forum'][:limit]
+            res['forum']=local_forum(res['reports'])
+            if any(it['k']=='art' for it in res['forum']):
+                res['forumArt']=state[pick_key('suggestions',0)][res['forum'][0]['date']]['art']
             res['info']=list(state['info'])
     if admin:
         res['themeStyle']=THEME_STYLE
@@ -1038,6 +1064,58 @@ def staff_secret(name,nonce,create=False):
 def staff_digest(key):
     return hashlib.sha256(key).hexdigest()
 
+def staff_matches(account,raw):
+    if 'salt' in account:
+        digest=hashlib.pbkdf2_hmac('sha256',raw,bytes.fromhex(account['salt']),600000).hex()
+    else:
+        digest=staff_digest(raw)
+    return secrets.compare_digest(account['digest'],digest)
+
+def security_change(data):
+    global password
+    if not secrets.compare_digest(password,data['current'].encode()):
+        return dict(error='当前管理员密钥不正确')
+    op=data['op']
+    if op=='path':
+        path=data['value']
+        if not re.fullmatch('/[a-zA-Z0-9_-]{1,64}',path) or path.lower()=='/api':
+            return dict(error='入口格式不正确或与系统路径冲突')
+        old=state.get('adminPath','/admin')
+        state['adminPath']=path
+        try:save()
+        except OSError:
+            state['adminPath']=old
+            raise
+        return dict(path=path)
+    secret=data['value']
+    if not re.fullmatch('[!-~]{16,128}',secret) or secret!=data['repeat']:
+        return dict(error='请两次输入相同的 16–128 位可见英文字符、数字或符号，不含空格')
+    raw=secret.encode()
+    if secrets.compare_digest(raw,password) or any(staff_matches(a,raw) for a in state.get('moderators',{}).values()):
+        return dict(error='请使用未被其他账号或当前账号使用的新密钥')
+    if op=='admin':
+        import tempfile
+        with tempfile.NamedTemporaryFile(dir=key.parent,delete=False) as f:
+            tmp=Path(f.name)
+            f.write(raw)
+        try:tmp.replace(key)
+        finally:tmp.unlink(missing_ok=True)
+        password=raw
+        history_previews.clear()
+        return dict(path=state.get('adminPath','/admin'))
+    require(op=='staff')
+    name=data['name']
+    accounts=state['moderators']
+    prior=accounts[name]
+    salt=secrets.token_bytes(16)
+    accounts[name]=dict(enabled=prior['enabled'],salt=salt.hex(),
+        digest=hashlib.pbkdf2_hmac('sha256',raw,salt,600000).hex())
+    try:save()
+    except OSError:
+        accounts[name]=prior
+        raise
+    return dict(ok=True)
+
 def account_change(data,now):
     name=data['name']
     require(isinstance(name,str) and re.fullmatch('[a-zA-Z0-9_-]{2,32}',name) and name.lower()!='admin')
@@ -1052,6 +1130,7 @@ def account_change(data,now):
     elif op=='view':
         require(name in accounts)
         account=accounts[name]
+        if 'salt' in account:return dict(admin_view(now),keyNotice='手动设置的密钥仅保存校验值，无法查看。可以修改或随机重置。')
         nonce=account.get('nonce')
         secret=staff_secret(name,nonce) if nonce else None
         if not secret or not secrets.compare_digest(staff_digest(secret.encode()),account['digest']):
@@ -1206,15 +1285,8 @@ def process(data,now,moderator=None):
         state.pop(pending)
     elif action=='officialLinks':
         save_links(data['links'])
-    elif action=='links':
-        auto=data.get('autoForum',state.get('autoForum',False))
-        require(type(auto) is bool)
-        limit=data.get('forumLimit',state.get('forumLimit',16))
-        require(type(limit)==int and limit in (16,20,50,80,100))
-        if 'links' in data:save_links(data['links'])
-        state['forumLimit']=limit
-        state['autoForum']=auto
-        forum_signal.set()
+    elif action=='localForum':configure_forum(data)
+    elif action=='links':save_links(data['links'])
     elif 'info' in data:
         a=data['info']
         require(type(a)==list and len(a)==3 and all(type(x)==str for x in a))
@@ -1229,6 +1301,7 @@ def process(data,now,moderator=None):
         else:
             if i in (0,4):require(data['date']<=datetime.datetime.fromtimestamp(now,CST).date().isoformat())
             record(i,data['id'],data['date'],data['a'])
+    if action in ('sites','settings','pickFlags'):sync_forums()
     if moderator:log_staff(moderator,action,game,now)
     save()
     return moderator_view(now) if moderator else admin_view(now)
@@ -1351,6 +1424,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type',mime+'; charset=utf-8')
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Frame-Options','DENY')
+        self.send_header('Referrer-Policy','no-referrer')
         self.send_header('Content-Length',str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -1377,7 +1451,6 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         site=site_number(self.headers.get('Host',''))
         if site is None:return self.send_error(421)
-        if site and self.path.split('?')[0]=='/admin':return self.send_error(404)
         art=re.fullmatch(r'/api[?]art=([1-8]|11|12|13|14|15|16|1[789]|2[0-4]|11[789]|12[0-4]|2[0-3][0-9]|24[0-7]|63|64|65|66)',self.path)
         scene=re.fullmatch(r'/api[?]festival=([0-9]|1[01])',self.path)
         story=re.fullmatch(r'/api[?]story=([0-9]|[12][0-9]|3[0-5])',self.path)
@@ -1398,7 +1471,9 @@ class Handler(BaseHTTPRequestHandler):
         if p=='/api':
             with lock,site_scope(site): body=json.dumps(public(time.time(),self.path=='/api?live')).encode()
             return self.reply(body)
-        name={'/':'index.html','/admin':'admin.html','/index.html':'index.html','/0.jpg':'0.jpg','/1.png':'1.png','/2.jpg':'2.jpg'}.get(p)
+        if not site and p==state.get('adminPath','/admin'):
+            return self.reply(Path('site/admin.html').read_bytes(),'text/html')
+        name={'/':'index.html','/index.html':'index.html','/0.jpg':'0.jpg','/1.png':'1.png','/2.jpg':'2.jpg'}.get(p)
         if not name:return self.send_error(404)
         self.reply((Path('site')/name).read_bytes(), 'text/html' if name.endswith('html') else 'image/png' if name.endswith('png') else 'image/jpeg')
     def do_POST(self):
@@ -1415,7 +1490,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(json.dumps(history_request(data)).encode())
             with lock:
                 if not user and secrets.compare_digest(password,key):
-                    if data.get('action')=='previewRate':
+                    if data.get('action')=='security':
+                        try:result=security_change(data)
+                        except OSError:result=dict(error='写入失败，请检查应用目录权限和磁盘空间')
+                    elif data.get('action')=='previewRate':
                         i,rate=data['site'],data['rate']
                         require(type(i) is int and 0<=i<4 and valid_rate(rate))
                         profile=dict(state['siteProfiles'][i],rate=rate)
@@ -1424,7 +1502,7 @@ class Handler(BaseHTTPRequestHandler):
                         result=process(data,time.time())
                 else:
                     account=state.get('moderators',{}).get(user)
-                    if not account or not account['enabled'] or not secrets.compare_digest(account['digest'],staff_digest(key)):
+                    if not account or not account['enabled'] or not staff_matches(account,key):
                         raise PermissionError()
                     now=time.time()
                     advance(now)
@@ -1454,7 +1532,6 @@ if __name__=='__main__':
     seed_hkjc_links()
     recommendations(time.time())
     threading.Thread(target=calendar_worker,daemon=True).start()
-    threading.Thread(target=forum_worker,daemon=True).start()
     threading.Thread(target=ticker,daemon=True).start()
     for i in (1,2,3):threading.Thread(target=poll,args=(i,),daemon=True).start()
     ThreadingHTTPServer(('127.0.0.1',3000),Handler).serve_forever()

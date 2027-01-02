@@ -50,8 +50,12 @@ main .primary,#login button{background:var(--a);color:#162333;border-color:trans
 .miniBalls strong{color:#68788b;line-height:30px}
 #drawPreview:not(:empty){border:1px solid #edd292;background:#fff9e9;border-radius:12px;margin-bottom:6px}
 #drawPreview .drawMeta b{color:#8e5000}
-#typed{letter-spacing:1px;font:600 17px/1.5 monospace}
-#typed[aria-invalid=true]{border-color:#b52832}
+#typed{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(3px,1vw,8px);max-width:740px;margin-top:8px}
+#typed input{min-width:0;width:100%;margin:0;padding:10px 0;text-align:center;font:600 17px/1.5 monospace}
+#typed input:last-child{border-color:#e4a300}
+#typed input:focus{outline:2px solid #347bec}
+#typed input[aria-invalid=true]{border-color:#b52832}
+#slots button.editing{box-shadow:0 0 0 4px #80b4ff}
 #typeError{display:block;color:#b52832}
 @media(min-width:1080px){
  main:has(#presetTab:not([hidden])){max-width:none;padding-inline:3%}
@@ -103,7 +107,7 @@ main .primary,#login button{background:var(--a);color:#162333;border-color:trans
 <small>📊 仪表盘</small><button>📊　控制台</button>
 <small>⚙ 系统设置</small><button>🎨　系统设置</button>
 <small>🎲 开奖管理</small><button>🕘　彩种名称 / 开奖时间</button><button>🎱　预设号码与手动录入</button><button>🔄　同步管理</button><button>📜　历史开奖记录</button>
-<small>📁 内容管理</small><button>🔗　论坛推荐</button><button>🎯　资料设置</button><button>👤　版主管理</button><button hidden>☎　客服联系方式</button><a href="/" target="_blank">↗　查看首页</a><a id="logout" href="/admin">⏻　退出登录</a></aside>
+<small>📁 内容管理</small><button>🔗　论坛推荐</button><button>🎯　资料设置</button><button>👤　版主管理</button><button hidden>☎　客服联系方式</button><a href="/" target="_blank">↗　查看首页</a><a id="logout" href="">⏻　退出登录</a></aside>
 <main>
 <button id="menu">☰ 菜单</button><h1>控制台</h1><p>欢迎回来，<span id="identity">管理员</span>　·　<span id="time"></span></p>
 <div class="tab">
@@ -111,6 +115,11 @@ main .primary,#login button{background:var(--a);color:#162333;border-color:trans
 <section><h2>开奖计划</h2><div class="stat pending"></div><button class="primary" onclick="go(3)">管理号码</button> <button onclick="go(2)">调整时间</button></section>
 </div>
 <div class="tab" hidden><section><h2>首页风格</h2><div class="themes"></div><p>缩略图为布局示例。选择后可预览本站数据，保存后对访客生效。</p><a id="preview" target="_blank">预览所选风格 ↗</a></section>
+<section><h2>后台入口与登录安全</h2>
+<p>当前入口　<strong id="current110"></strong></p>
+<p>修改入口后旧地址立即失效，请保存新地址并告知版主。</p>
+<button id="path110">修改后台地址</button><button id="admin110">修改管理员密钥</button>
+</section>
 <section id="sites97"><h2>站点与域名</h2>
 <div id="tabs97"></div>
 <button type="button" id="nameAll101">四站按首图取名</button>
@@ -130,9 +139,9 @@ main .primary,#login button{background:var(--a);color:#162333;border-color:trans
 <label>发布方式<select id="method"><option value="plan">定时逐球演示</option><option value="manual">手动录入已开奖历史</option></select></label>
 <div class="grid"><label>期号<input id="issue" inputmode="numeric" maxlength="12"></label><label>开奖日期<input type="date" id="day"></label></div>
 <p id="hint"></p>
-<label>手动输入号码<input id="typed" autocomplete="off" placeholder="03 12 06 32 31 19 07" aria-describedby="typeError"><small id="typeError" role="alert"></small></label>
-<p>用空格、逗号或 + 分隔，可粘贴整组，也可继续点选。范围 01–49，号码不可重复。</p>
-<div id="slots"></div><p id="zodiac"></p><p>按顺序选择 6 个正码和 1 个特码。金框为特码，点击已选号码可移除。</p>
+<div role="group" aria-label="手动输入号码">手动输入号码<div id="typed"></div><small id="typeError" role="alert"></small></div>
+<p>首位输入 5–9 自动补 0，输入 0–4 后再填一位。号码有效后自动跳格，也可粘贴整组号码。</p>
+<div id="slots"></div><p id="zodiac"></p><p>点击号码球选中该位置，再输入或点选替换。金框为特码。</p>
 <div id="numbers"></div><p><span style="color:#d92736">● 红波</span>　<span style="color:#186be4">● 蓝波</span>　<span style="color:#008c5e">● 绿波</span></p>
 <button id="rehearse">预演动画</button><button class="primary" id="publish">保存预设</button><button onclick="pick=[];board()">清空重选</button>
 </section></div><section id="drawSide"><h2>历期开奖 <span id="drawName"></span></h2><div id="drawPreview" aria-live="polite"></div><div id="pastDraws" tabindex="0"></div></section></div>
@@ -141,9 +150,7 @@ main .primary,#login button{background:var(--a);color:#162333;border-color:trans
 <p>请核对上方目标彩种，四站共享。支持 8691.top 的开奖页。只导入期号、日期和号码，生肖、波色、五行按本站规则计算。预览有效期 15 分钟。</p>
 <div class="grid"><input id="historyURL" type="url" aria-label="历史开奖网址" placeholder="https://8691.top/lottery/1"><button id="fetchHistory">下载数据</button></div>
 <p id="importStatus" role="status"></p><div id="importDetails"></div></details><div id="records"></div><button id="more">加载更多</button></section></div>
-<div class="tab" hidden><section><h2>图库论坛推荐</h2><label style="display:flex;align-items:center;gap:12px"><input type="checkbox" role="switch" id="autoForum" style="appearance:none;width:44px;height:24px;border:0;border-radius:20px;margin:0;padding:0;cursor:pointer">自动采集各大图库/论坛推荐</label><p>开启后每 10 分钟同步 7788168.shop，新新彩开启时在所有彩种下展示。保存后生效。</p><p id="forumStatus"></p>
-<div id="limitForum"><label>自动采集最多显示<select id="forumLimit"><option value="16">16 条（默认）</option><option value="20">20 条</option><option value="50">50 条</option><option value="80">80 条</option><option value="100">100 条</option></select></label><p>此限制仅适用于自动采集。</p></div>
-<button class="primary" id="saveForumOnly">保存论坛设置</button></section>
+<div class="tab" hidden><section><h2>各大图库/论坛推荐</h2><p>仅使用本站首个彩种的已公开资料。优先补充首页未采用的栏目，彩种设置中关闭的栏目不参与。各站单独保存，重新匹配后请先预览。</p><div id="forum111"></div></section>
 <section><h2>香港六合彩·官方网站</h2><p>四站共用以下链接，按排列顺序在页底展示。清空并保存后隐藏模块。可在「系统设置 → 站点与域名」分别开关。</p><div id="links"></div><button id="addLink">＋ 添加链接</button><button class="primary" id="saveInfo">保存官方链接</button>
 </section></div><style>
 #sectionSettings .pickSwitchGrid{grid-template-columns:repeat(auto-fit,minmax(156px,1fr))}
@@ -167,6 +174,17 @@ main .primary,#login button{background:var(--a);color:#162333;border-color:trans
 <div id="staffKey" hidden><label><span id="staffFor"></span><input id="staffSecret" readonly autocomplete="off" onclick="this.select()"></label><button id="hideSecret">隐藏密钥</button></div><div id="staffList"></div></section></div>
 <div class="tab" id="staffContacts" hidden></div>
 </main></div><div id="msg" role="status"></div>
+<dialog id="security110" style="border:0;border-radius:14px;width:min(94vw,480px);padding:22px;margin:auto">
+<form id="change110"><h2 id="title110"></h2>
+<label>当前管理员密钥<input required type="password" id="currentSecret110" autocomplete="current-password"></label>
+<div id="route110"><label>新入口路径<input id="pathValue110" maxlength="65" placeholder="/manage49" autocomplete="off"></label>
+<p>以 / 开头，后接 1–64 位英文字母、数字、短横线或下划线。不能使用 /api。</p></div>
+<div id="keys110"><p id="hint110"></p>
+<label>新密钥<input type="password" id="secret110" autocomplete="new-password" maxlength="128"></label>
+<label>再次输入新密钥<input type="password" id="repeat110" autocomplete="new-password" maxlength="128"></label></div>
+<p id="error110" role="alert" style="color:#bb2731"></p>
+<button type="button" id="close110">取消</button><button class="primary" id="apply110">确认修改</button>
+</form></dialog>
 <dialog id="demo" style="border:none;margin:auto;border-radius:14px;width:min(94%,550px);padding:20px"><h2>预设演示 · 仅本机预览</h2><div id="sim" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px"></div><p id="progress"></p><form method="dialog"><button>关闭预演</button></form></dialog>
 <style>#sim b{aspect-ratio:1;display:grid;place-items:center;background:#e3e7ed;color:white;border-radius:50%;font:bold clamp(15px,4vw,21px) Arial}#sim b:last-child{outline:2px solid gold}#sim .turn{animation:turn .25s linear infinite}@keyframes turn{from{transform:rotateX(-90deg)}to{transform:rotateX(90deg)}}#demo::backdrop{background:#0007}#demo button{padding:8px 14px;border:0;border-radius:8px}</style>
 <script>
@@ -202,11 +220,51 @@ const activeCfg=()=>selected()===4?state.xinya:state.settings
 function say(s){$('#msg').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('#msg').textContent='',4300)}
 function go(i){if(isMod()&&![3,4,5,9].includes(i))return
  if(i!==8)$('#hideSecret').click()
+ if(i===6)forumSettings()
  tab=i;if(i===3)sideHistory();all('.tab').forEach((x,n)=>x.hidden=n!==i);all('aside button').forEach((x,n)=>x.classList.toggle('on',n===i));$('h1').textContent=all('aside button')[i].textContent.slice(2).trim();$('aside').classList.remove('open');window.scrollTo(0,0)}
 all('aside button').forEach((b,i)=>b.onclick=()=>go(i))
 $('#menu').onclick=()=>$('aside').classList.toggle('open')
 let staffName=''
 const isMod=()=>state?.role==='moderator'
+$('#logout').href=location.pathname
+$('#current110').textContent=location.origin+location.pathname
+const securityDialog=$('#security110')
+securityDialog.onclose=()=>$('#change110').reset()
+$('#close110').onclick=()=>securityDialog.close()
+$('#path110').onclick=()=>changeSecurity('path')
+$('#admin110').onclick=()=>changeSecurity('admin')
+function changeSecurity(op,name=''){
+ const route=op==='path',form=$('#change110')
+ form.reset()
+ $('#hideSecret').click()
+ $('#title110').textContent=route?'修改后台地址':'修改'+(name?'版主 '+name:'管理员')+'登录密钥'
+ $('#route110').hidden=!route
+ $('#keys110').hidden=route
+ $('#pathValue110').value=location.pathname
+ $('#hint110').textContent='16–128 位英文字母、数字或符号，不含空格。'+(name?'手动设置的密钥无法查看原文，请自行保存。':'修改后须重新登录。')
+ $('#error110').textContent=''
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const value=route?$('#pathValue110').value.trim():$('#secret110').value
+  const repeat=$('#repeat110').value
+  const error=$('#error110')
+  if(route&&(!/^\/[A-Za-z0-9_-]{1,64}$/.test(value)||value.toLowerCase()==='/api'||value===location.pathname))return error.textContent='请填写不同且有效的后台路径'
+  if(!route&&(!/^[!-~]{16,128}$/.test(value)||value!==repeat))return error.textContent='请检查密钥长度、字符和两次输入是否一致'
+  if(!confirm(route?'确认启用 '+location.origin+value+' 并关闭旧入口？':'旧密钥将立即失效，确认已保存新密钥？'))return
+  $('#apply110').disabled=true
+  try{
+   const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Key':key,'X-Moderator':staffName},body:JSON.stringify({action:'security',op,name,current:$('#currentSecret110').value,value,repeat})})
+   if(!r.ok)throw Error('修改失败，请检查管理员权限或重新登录')
+   const result=await r.json()
+   if(result.error)return error.textContent=result.error
+   securityDialog.close()
+   if(result.path){key='';location.replace(result.path)}
+   else say('版主密钥已修改')
+  }catch(err){error.textContent=err.message}
+  finally{$('#apply110').disabled=false}
+ }
+ securityDialog.showModal()
+}
 function staffList(){
  const root=$('#staffList')
  root.replaceChildren()
@@ -214,9 +272,9 @@ function staffList(){
   const row=document.createElement('p'),label=document.createElement('strong')
   label.textContent=name+(on?' · 已启用　':' · 已停用　')
   row.append(label)
-  for(const [title,op] of [[on?'停用':'启用',on?'disable':'enable'],['查看密钥','view'],['重置密钥','reset'],['删除','remove']]){
+  for(const [title,op] of [[on?'停用':'启用',on?'disable':'enable'],['修改密钥','custom'],['查看密钥','view'],['重置密钥','reset'],['删除','remove']]){
    const b=document.createElement('button');b.textContent=title
-   b.onclick=()=>{if(confirm('确认对版主 '+name+' 执行「'+title+'」？'+(op==='reset'?'原密钥将立即失效。':'')))manageStaff(name,op)}
+   b.onclick=()=>{if(op==='custom')return changeSecurity('staff',name);if(confirm('确认对版主 '+name+' 执行「'+title+'」？'+(op==='reset'?'原密钥将立即失效。':'')))manageStaff(name,op)}
    row.append(b)
   }
   root.append(row)
@@ -266,7 +324,7 @@ function moderatorPanel(){
 }
 async function send(data){
  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Key':key,'X-Moderator':staffName},body:JSON.stringify(data)})
- if(r.status===403&&isMod()){key='';location.replace('/admin')}
+ if(r.status===403&&isMod()){key='';location.replace(location.pathname)}
  if(!r.ok)throw Error(r.status===403?'账号或密钥错误，或账号已停用':r.status===400?'请检查期号、日期、时间和号码，滚球时长应为 45–60 秒。预设必须晚于当前时间及已有开奖记录，开始后不可修改。':'服务异常，请检查后端')
  state=await r.json();offset=state.now*1000-Date.now()
 }
@@ -385,7 +443,7 @@ function fillSites(){
   mix.firstChild.checked=s.mixArt===true
   mix.lastChild.textContent='一键混排资料栏目'
   const hint=document.createElement('p')
-  hint.textContent='每处穿插 1–2 栏图文，剩余图文放在末尾。前台还会按各彩种的栏目开关过滤。'
+  hint.textContent='每处穿插 1–2 栏图文。采用量超过 81% 时，综合资料和排除各在中间加插一组，剩余图文放在末尾。前台还会按各彩种的栏目开关过滤。'
   box.querySelector('.counts97').after(mix,hint)
   box.querySelector('.other97').append(footer)
   box.firstChild.append(support)
@@ -428,16 +486,19 @@ function fillSites(){
    if(!mix.firstChild.checked)insert(art.length)
    if(groups.size)line('精选资料　 ·　 资料目录 ↓')
    const labels={animals:'生肖推荐',numbers:'号码推荐',traits:'综合资料',...extras}
-   let j=0
-   for(const [k,count] of groups){
-    const gaps=groups.size-j
-    insert(art.length>gaps&&(j%2===0||art.length>=2*gaps)?2:1)
+   const slots=artSlots(groups,mix.firstChild.checked?value():0,art.length)
+   for(const [pos,{key:k,start,take}] of slots.entries()){
+    if(take)insert(take)
+    const next=slots[pos+1]
+    const split=next?.key===k&&next.take
+    if(start&&!take)continue
+    const end=split?next.start:groups.get(k)
     const d=document.createElement('details')
     d.innerHTML='<summary><small></small></summary><p></p>'
-    d.firstChild.firstChild.textContent=count+' 栏'
-    d.firstChild.append(labels[k])
-    d.lastChild.textContent=s.columnOrder[k].filter(n=>checks.some(c=>c.value===k+n&&c.checked)).map(n=>siteNames[k][n]).join(' · ')
-    out.append(d);j++
+    d.firstChild.firstChild.textContent=(end-start)+' 栏'
+    d.firstChild.append(labels[k]+(start?'（下）':split?'（上）':''))
+    d.lastChild.textContent=s.columnOrder[k].filter(n=>checks.some(c=>c.value===k+n&&c.checked)).slice(start,end).map(n=>siteNames[k][n]).join(' · ')
+    out.append(d)
    }
    insert(art.length)
   }
@@ -543,7 +604,7 @@ $('#saveSites').onclick=async()=>{
 function fill(){
  fillSites()
  sectionControls()
- $('#forumLimit').value=state.forumLimit;$('#autoForum').checked=!!state.autoForum;forumStatusText()
+
  const c=state.settings;choose(c.theme);document.body.className=$('#adminTheme').value=c.admin
  $('#effect').value=c.effect||'classic'; $('#enabled').checked=c.enabled!==false;$('#effect4').value=state.xinya.effect||'classic';$('#enabled4').checked=state.xinya.enabled!==false
  for(const f of ['name','notice','clock','seconds'])$('#'+f).value=c[f]
@@ -570,7 +631,6 @@ function summary(){
   tick();if(tab===3)sideHistory();drawRecords();return
  }
  if(tab===3)sideHistory()
- forumStatusText()
  for(const opt of $('#pickGame').options)opt.textContent=names()[+opt.value]
  $('#recSummary').textContent='五个彩种独立设置。北京时间每日 00:00 生成并保存全部栏目。关闭栏目只隐藏前台展示。显示时间保存后立即生效，往期资料继续显示。'
  pickManager()
@@ -642,6 +702,21 @@ $('#fetchHistory').onclick=async()=>{
  }catch(e){if(version===historyVersion)status.textContent=e.message}
  finally{if(version===historyVersion)$('#fetchHistory').disabled=false}
 }
+function artSlots(groups,rate,left){
+ const slots=[]
+ for(const [key,count] of groups){
+  slots.push({key,start:0})
+  if(rate>81&&count>1&&(key==='traits'||key==='avoid'))slots.push({key,start:Math.floor(count/2)})
+ }
+ let reserve=slots.filter(s=>s.start).length
+ slots.forEach((s,i)=>{
+  if(s.start)reserve--
+  const gaps=slots.length-i
+  s.take=left<=reserve&&!s.start||!left?0:left>gaps&&(i%2===0||left>=2*gaps)?2:1
+  left-=s.take
+ })
+ return slots
+}
 function drawRecords(){
  $('#sync').innerText=names().slice(1,4).map((name,i)=>{let s=state.status[i+1];return name+(i===1&&state.hkPlan?.mode==='off'?' · 今晚不开奖':'')+' · '+state.rows[i+1].length+' 期 · '+(!s?'等待晚间同步':s.ok?'正常':'上次同步失败')+' · '+(s?.stamp?stamp(s.stamp):'暂无记录')}).join('\n\n')
  let i=$('#game').selectedIndex;$('#game').replaceChildren(...order.map(k=>new Option(names()[k],k)));$('#game').selectedIndex=Math.max(i,0)
@@ -664,11 +739,61 @@ function addLink(title='',url=''){
  $('#links').append(row)
 }
 $('#addLink').onclick=()=>addLink()
-function forumStatusText(){
- $('#forumStatus').textContent=!state.autoForum?'论坛自动采集已关闭':(state.forumError?'采集失败（'+state.forumMessage+'），一分钟后重试。':'')+(state.forumTime?'上次同步 '+state.forumTime+' · '+state.forum.length+' 条'+'（北京时间）':'等待首次同步')
-}
-$('#saveForumOnly').onclick=async()=>{
- if(await write({action:'links',forumLimit:+$('#forumLimit').value,autoForum:$('#autoForum').checked}))forumStatusText()
+function forumSettings(){
+ const root=$('#forum111')
+ root.replaceChildren()
+ const node=(p,tag,text='')=>{const el=document.createElement(tag);el.textContent=text;p.append(el);return el}
+ state.forumConfigs.forEach((base,site)=>{
+  const box=node(root,'div')
+  box.style='padding:14px 0;border-top:1px solid #aabbcc66'
+  node(box,'h3',(site?'子站 '+site:'主站')+' · '+state.sites[site].siteName)
+  const controls=node(box,'div')
+  controls.style='display:flex;align-items:center;gap:8px;flex-wrap:wrap'
+  const label=node(controls,'label','开启 ')
+  const enabled=node(label,'input')
+  enabled.type='checkbox';enabled.checked=base.enabled;enabled.style='width:auto'
+  const limit=node(controls,'select')
+  limit.style='width:auto';limit.setAttribute('aria-label','显示数量')
+  for(const n of [16,24,32])limit.add(new Option(n+' 栏',n))
+  limit.value=base.limit
+  const shuffle=node(controls,'button','随机重新匹配')
+  const save=node(controls,'button','保存本站设置')
+  save.className='primary'
+  const preview=node(box,'details')
+  const summary=node(preview,'summary'),list=node(preview,'ol')
+  const allowed=new Set(state.forumAllowed),shown=new Set(state.sites[site].columns)
+  let order=base.order.slice(),brands=base.brands.slice(),before=base
+  function render(){
+   const cols=order.filter(x=>allowed.has(x)).slice(0,+limit.value)
+   summary.textContent='栏目预览 · '+cols.length+' 栏，补充未采用栏目 '+cols.filter(x=>!shown.has(x)).length+' 栏'
+   list.replaceChildren()
+   cols.forEach((id,j)=>{
+    const [,k,i]=id.match(/^([a-z]+)(\d+)$/)
+    node(list,'li','【'+state.forumNames[brands[j]]+'】 '+state.forumLabels[k][+i]+(shown.has(id)?'':' · 补充'))
+   })
+  }
+  limit.onchange=render
+  function permute(a){
+   for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1))
+    ;[a[i],a[j]]=[a[j],a[i]]
+   }
+  }
+  shuffle.onclick=()=>{
+   permute(order);permute(brands)
+   order.sort((a,b)=>Number(shown.has(a))-Number(shown.has(b)))
+   render();preview.open=true;say('请预览后保存本站设置')
+  }
+  save.onclick=async()=>{
+   save.disabled=true
+   try{
+    if(await write({action:'localForum',site,before,order,brands,enabled:enabled.checked,limit:+limit.value})){
+     before=state.forumConfigs[site];order=before.order.slice();brands=before.brands.slice();render()
+    }else say('保存失败，配置可能已变动，请重新进入论坛推荐')
+   }finally{save.disabled=false}
+  }
+  render()
+ })
 }
 $('#saveInfo').onclick=async()=>{
  const lines=[]
@@ -681,23 +806,61 @@ $('#saveInfo').onclick=async()=>{
 }
 
 function wave(n){return [1,2,7,8,12,13,18,19,23,24,29,30,34,35,40,45,46].includes(n)?'#db2338':[3,4,9,10,14,15,20,25,26,31,36,37,41,42,47,48].includes(n)?'#186be4':'#008c5e'}
-const typed=$('#typed')
-function syncTyped(){
- const text=typed.value.normalize('NFKC').trim()
- const parts=text?text.split(/[\s,、+;]+/).filter(Boolean):[]
- const values=parts.map(Number)
- let error=''
- if(parts.length>7)error='最多输入 7 个号码'
- else if(parts.some((x,i)=>!/^\d{1,2}$/.test(x)||values[i]<1||values[i]>49))error='请输入 01–49 之间的整数'
- else if(new Set(values).size!==values.length)error='号码 '+pad(values.find((n,i)=>values.indexOf(n)!==i))+' 重复，请修改'
- typed.setCustomValidity(error)
- typed.setAttribute('aria-invalid',String(!!error))
- $('#typeError').textContent=error
- pick=error?[]:values
+let position=-1
+const fields=Array.from({length:7},(_,i)=>{
+ const field=document.createElement('input')
+ field.type='text';field.inputMode='numeric';field.maxLength=2;field.autocomplete='off'
+ field.placeholder=i===6?'特':String(i+1)
+ field.setAttribute('aria-label',i===6?'特码':'正码 '+(i+1))
+ field.setAttribute('aria-describedby','typeError')
+ field.onfocus=field.onclick=()=>{position=i;field.select();highlightSlot()}
+ field.onkeydown=e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'||(e.key==='Backspace'&&!field.value)){
+   e.preventDefault();fields[i+(e.key==='ArrowRight'?1:-1)]?.focus()
+  }
+ }
+ field.oninput=e=>{
+  field.value=field.value.normalize('NFKC').replace(/\D/g,'')
+  if(!e.inputType?.startsWith('delete')&&/^[5-9]$/.test(field.value))field.value='0'+field.value
+  board(true)
+  if(field.value.length===2){
+   if(field.getAttribute('aria-invalid')==='true'||i===6)field.select()
+   else fields[i+1].focus()
+  }
+ }
+ field.onpaste=e=>{
+  e.preventDefault()
+  const text=e.clipboardData.getData('text').normalize('NFKC').trim()
+  const parts=/^\d{14}$/.test(text)?text.match(/../g):text.split(/[\s,、+;]+/)
+  parts.forEach((v,j)=>{if(/^[5-9]$/.test(v))parts[j]='0'+v})
+  const start=parts.length===7?0:i
+  if(start+parts.length>7||parts.some(x=>!validBall(x))||new Set(parts).size!==parts.length){
+   $('#typeError').textContent='粘贴失败，请使用不重复的两位号码 01–49，最多 7 个。';return
+  }
+  parts.forEach((v,j)=>fields[start+j].value=v)
+  board(true)
+  fields[Math.min(6,start+parts.length)].focus()
+ }
+ $('#typed').append(field)
+ return field
+})
+function validBall(x){return /^\d{2}$/.test(x)&&+x>=1&&+x<=49}
+function completePick(){return pick.length===7&&pick.every(Boolean)&&new Set(pick).size===7}
+function highlightSlot(){
+ all('#slots button').forEach((b,i)=>b.classList.toggle('editing',i===position))
+}
+function chooseBall(n){
+ const used=pick.indexOf(n)
+ if(used>=0){
+  if(position!==-1&&position!==used)return say('此号码已在第 '+(used+1)+' 位，请选其他号码')
+  fields[used].focus();fields[used].select();return
+ }
+ const i=position<0?pick.indexOf(null):position
+ if(i<0)return say('请先点击要修改的位置')
+ fields[i].value=pad(n)
+ position=fields.findIndex(f=>!validBall(f.value))
  board(true)
 }
-typed.oninput=syncTyped
-typed.onblur=()=>{if(typed.validity.valid)typed.value=pick.map(pad).join(' ')}
 $('#issue').oninput=()=>sidePreview()
 function drawLine(parent,r,preview=false){
  const row=document.createElement('div');row.className='drawLine'
@@ -721,7 +884,7 @@ function sidePreview(){
  const date=$('#day').value
  let id=$('#issue').value.trim()
  if(id&&id.length<=3&&date)id=date.slice(0,4)+id.padStart(3,'0')
- if(pick.length===7&&new Set(pick).size===7&&typed.validity.valid){
+ if(completePick()){
   drawLine(panel,{id,date,a:pick},true)
  }else if(activePlan()){
   const plan=activePlan()
@@ -746,13 +909,23 @@ function sideHistory(){
 
 function board(fromInput=false){
  if(!fromInput){
-  typed.value=pick.map(pad).join(' ');typed.setCustomValidity('');typed.removeAttribute('aria-invalid');$('#typeError').textContent=''
+  fields.forEach((f,i)=>f.value=pick[i]?pad(pick[i]):'')
+  position=-1
  }
- $('#publish').disabled=$('#rehearse').disabled=!typed.validity.valid||pick.length!==7||new Set(pick).size!==7
+ pick=fields.map(f=>validBall(f.value)?+f.value:null)
+ let error=''
+ fields.forEach((f,i)=>{
+  const duplicate=pick[i]&&pick.indexOf(pick[i])!==pick.lastIndexOf(pick[i])
+  const bad=!!(f.value&&!pick[i]||duplicate)
+  f.setAttribute('aria-invalid',String(bad))
+  if(bad&&!error)error=duplicate?'号码 '+f.value+' 重复，请修改':'请补全两位号码，范围 01–49'
+ })
+ $('#typeError').textContent=error
+ $('#publish').disabled=$('#rehearse').disabled=!completePick()
  sideHistory()
 
  const date=$('#day').value||dateInChina(Date.now()+offset)
- $('#zodiac').textContent=lunarYear(date)+' '+animal(1,date)+'年 · '+(pick.length?pick.map(n=>pad(n)+animal(n,date)).join('　'):'按所选开奖日期显示生肖')
+ $('#zodiac').textContent=lunarYear(date)+' '+animal(1,date)+'年 · '+(pick.some(Boolean)?pick.map(n=>n?pad(n)+animal(n,date):'—').join('　'):'按所选开奖日期显示生肖')
  for(const target of ['slots','numbers']){
  const box=$('#'+target);box.replaceChildren()
  for(let i=0;i<(target==='slots'?7:49);i++){
@@ -761,8 +934,12 @@ function board(fromInput=false){
  b.style.setProperty('--wave',wave(n));b.textContent=pad(n)
  b.title=pad(n)+' · '+animal(n,$('#day').value||dateInChina(Date.now()+offset))+' · '+({'#db2338':'红波','#186be4':'蓝波','#008c5e':'绿波'})[wave(n)]
  if(target==='numbers'&&pick.includes(n)){b.className='chosen';b.dataset.n=pick.indexOf(n)+1}
- b.onclick=()=>{if(!typed.validity.valid)return typed.reportValidity();if(pick.includes(n))pick=pick.filter(x=>x!==n);else if(pick.length<7)pick.push(n);else return say('请先移除需要替换的号码');board()}
- }else b.disabled=true
+ }
+ if(target==='slots'){
+  b.setAttribute('aria-label','修改'+(i===6?'特码':'第 '+(i+1)+' 位'))
+  b.classList.toggle('editing',position===i)
+  b.onclick=()=>{fields[i].focus();fields[i].select()}
+ }else b.onclick=()=>chooseBall(n)
  box.append(b)
  }
  }
@@ -788,7 +965,7 @@ $('#publish').onclick=async()=>{
  const method=$('#method').value,date=$('#day').value,plan=method==='plan'
  let id=$('#issue').value.trim()
  if(plan&&selected()===3)return say('老澳门仅支持补录')
- if(!date||!/^\d{1,12}$/.test(id)||pick.length!==7)return say('请填写期号、日期并选满七个号码')
+ if(!date||!/^\d{1,12}$/.test(id)||!completePick())return say('请填写期号、日期并选满七个号码')
  if(id.length<=3)id=date.slice(0,4)+id.padStart(3,'0')
  if(!confirm((plan?(activePlan()?'替换已有预设':'保存定时预设'):'立即公开或覆盖本期')+'？\n'+names()[selected()]+' · '+id+' · '+date+'\n'+pick.map(pad).join(' ')))return
  if(!plan)$('#game').value=selected()
@@ -967,7 +1144,7 @@ function drawShow(style,anchor,id,values=[],fraction=0){
 }
 
 $('#rehearse').onclick=()=>{
- if(pick.length!==7)return say('请先选满七个号码')
+ if(!completePick())return say('请先选满七个号码')
  const effect=activeCfg().effect
  const a=pick.slice(),duration=activeCfg().seconds,start=performance.now()
  $('#sim').innerHTML='<b></b>'.repeat(7);$('#demo').showModal()

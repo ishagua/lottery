@@ -241,7 +241,7 @@ def main(z):
             else:f.unlink(missing_ok=True)
         apply_nginx()
         raise
-    print('部署完成，主站后台 https://'+names[0]+'/admin')
+    print('部署完成，主站后台 https://'+names[0]+json.loads(records.read_text()).get('adminPath','/admin'))
     print('管理密钥文件',APP/'admin-key.txt')
     print('测试续签 sudo certbot renew --cert-name '+certname+' --dry-run')
 if __name__=='__main__':

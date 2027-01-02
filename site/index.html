@@ -2243,6 +2243,25 @@ body:is(.spring,.night,.jade) .container{padding:0 10px}
 #notice105 .set105 div:last-child{font-size:clamp(12px,3.8vw,18px);font-variant-numeric:tabular-nums}
 #notice105 form>button{margin-bottom:5%;font-weight:bold}
 </style>
+<style>
+#library .local111>button{display:block;width:100%;text-align:left;background:var(--paper);padding:13px 10px;line-height:1.55;font-size:15px;font-weight:bold;border:0;border-bottom:1px solid var(--line);border-left:4px solid var(--tone);color:var(--tone);cursor:pointer}
+#library .local111>button:before{content:'NEW';font:bold 9px Arial;color:white;background:var(--tone);padding:3px;border-radius:4px;margin-right:5px}
+#library .local111>button:hover{filter:brightness(.94)}
+body.night #library .local111>button{color:#e1edff}
+#library .localDialog{margin:auto;padding:0;width:min(94vw,480px);max-width:94vw;max-height:90vh;overflow:auto;border:0;border-radius:16px;background:var(--paper);color:var(--ink);text-align:center}
+.localDialog::backdrop{background:#09112199}
+.localDialog .lfbar{background:var(--bar);color:white;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;font-size:18px}
+#library .localDialog .lfbar button{flex:none;font:26px Arial;background:none;color:white;border:0;cursor:pointer}
+.lfbody{padding:0 4% 12px}.lfmeta{padding:14px 0;font-size:14px}
+.lfbanner{position:relative;overflow:hidden;border-radius:10px;aspect-ratio:3;background:var(--bar);display:grid;align-items:center;text-align:left}
+.lfbanner img{position:absolute;width:100%;height:100%;object-fit:cover;inset:0}
+.lfbanner strong{position:relative;padding-left:6%;color:#fff3ce;background:linear-gradient(90deg,#121d2ee0,transparent);line-height:1.4;display:flex;align-items:center;height:100%;font:bold clamp(23px,6vw,32px) serif}
+.lftext{margin-top:12px;padding:14px 8px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;font-weight:bold;font-size:18px;font-variant-numeric:tabular-nums;background:#809ba422;border-radius:10px}
+.lfcontrols{display:flex;gap:5px;margin:16px 0 8px}
+#library .lfcontrols button{flex:auto;background:var(--bar);color:white;border:none;padding:11px 1px;border-radius:10px;cursor:pointer;font-size:14px}
+#library .lfcontrols .lfcopy{background:#f9c451;color:#30260f}
+.localDialog .recHead{display:none!important}.localDialog .artGrid{display:block!important}.localDialog canvas{max-width:100%;height:auto}
+</style>
 <dialog id="notice105" aria-labelledby="name105"><form method="dialog">
 <div class="bar105"><strong id="name105" data-line></strong><button id="copy105" type="button">复制弹窗内容</button><button aria-label="关闭">×</button></div>
 <div class="time105" data-line></div>
@@ -3678,10 +3697,10 @@ function paintArt(canvas,img,no,rec,gameName,title,atlas){
  canvas.height+=footer;c.drawImage(copy,0,0)
  block(0,copy.height,canvas.width,footer,gameName+'  ·  '+rec.id+'期  ·  '+(rec.review?'模拟回顾 · ':'')+title+'  /  49图库',Math.floor(footer*.57),cream,'#231d1a')
 }
-function illustrated(root,add,reports){
+function illustrated(root,add,reports,sourceGame=game){
  const enabled=reports?.artFlags
- if(![0,4,1,2,3].includes(game)||(reports?.idle&&!reports.artPreview)||!enabled?.some(Boolean))return
- const rec=reports.artPreview||reports.today,name=names()[game]
+ if(![0,4,1,2,3].includes(sourceGame)||(reports?.idle&&!reports.artPreview)||!enabled?.some(Boolean))return
+ const rec=reports.artPreview||reports.today,name=names()[sourceGame]
  const box=add(root,'div','recWrap artSection'),head=add(box,'div','recHead')
  add(head,'strong','',name+(rec.review?' · 图文资料':rec.retained?' · 往期图文资料':reports.idle?' · 下期图文资料':' · 图文资料'))
  add(head,'small','',rec.id+'期 · '+(reports.idle||rec.retained?rec.date:'点击放大'))
@@ -3818,6 +3837,21 @@ function extraCards(index,cards,add,reports,recent){
   })
  }
 }
+function artSlots(groups,rate,left){
+ const slots=[]
+ for(const [key,count] of groups){
+  slots.push({key,start:0})
+  if(rate>81&&count>1&&(key==='traits'||key==='avoid'))slots.push({key,start:Math.floor(count/2)})
+ }
+ let reserve=slots.filter(s=>s.start).length
+ slots.forEach((s,i)=>{
+  if(s.start)reserve--
+  const gaps=slots.length-i
+  s.take=left<=reserve&&!s.start||!left?0:left>gaps&&(i%2===0||left>=2*gaps)?2:1
+  left-=s.take
+ })
+ return slots
+}
 function interleaveArt(root,add){
  const section=root.querySelector('.artSection')
  if(!section)return
@@ -3844,31 +3878,114 @@ function interleaveArt(root,add){
   add(links,'a','',title).href='#'+card.id
  })
  if(!grid)return
- const groups=['animals','numbers','traits',...Object.keys(state.extraGroups||{})].map(k=>grid.querySelector('.forecastCard.'+k)).filter(Boolean)
+ const groups=new Map()
+ for(const key of ['animals','numbers','traits',...Object.keys(state.extraGroups||{})]){
+  const cards=grid.querySelectorAll('.forecastCard.'+key)
+  if(cards.length)groups.set(key,cards)
+ }
  const period=section.querySelector('.recHead small').textContent.split(' · ')[0]
  for(const card of figures){
   const title=card.querySelector('figcaption strong')
   add(title,'small','',' · '+period)
  }
- // Start immediately after the directory. Keep one card for later gaps whenever possible.
+ const sizes=Array.from(groups,([key,cards])=>[key,cards.length])
  let offset=0
- for(let i=0;i<groups.length;i++){
-  const left=figures.length-offset
-  if(!left)break
-  const gaps=groups.length-i
-  const n=left>gaps&&(i%2===0||left>=2*gaps)?2:1
-  groups[i].before(...figures.slice(offset,offset+n))
-  offset+=n
+ for(const {key,start,take} of artSlots(sizes,state.columnRate,figures.length)){
+  groups.get(key)[start].before(...figures.slice(offset,offset+take))
+  offset+=take
  }
  grid.append(...figures.slice(offset))
  section.remove()
 }
 
+function forumText({k,i,value:v,date}){
+ if(k==='art')return ''
+ if(k==='numbers')return v.map(pad).join(' ')
+ if(k==='animals')return v.join('　')
+ if(k==='traits'){
+  if(i===11)return [1,0].map(o=>(o?'单：':'双：')+v.filter(x=>x%2===o).map(pad).join(' ')).join('\n')
+  if(i===12)return killText(v)
+  if(i===13)return '家「'+v.slice(0,3).join('')+'」 野「'+v.slice(3).join('')+'」'
+  return v.map(x=>traitText(i,x)).join('　')
+ }
+ const {lines}=extraResult(k,i,{date,picks:{[k]:{[i]:v}}})
+ return lines.map(([title,tokens])=>(title?title+'　':'')+tokens.map(t=>t[0]).join(' ')).join('\n')
+}
+function localForum(root,add){
+ const items=state.forum
+ if(!items?.length)return
+ const panel=add(root,'div','forum local111')
+ add(panel,'h2','','各大图库/论坛推荐')
+ const name=state.settings.name
+ const colors=['#ba3726','#a45106','#836207','#167040','#195e96','#884397','#364560','#166a68','#b02966']
+ const headline=item=>'【'+item.name+'】'+(item.prior?'往期推荐':'本期推荐')+'【'+name+'】'+item.desc
+ function openItem(pos){
+  const modal=add(panel,'dialog','localDialog')
+  modal.setAttribute('aria-label','本站图库推荐')
+  modal.onclose=()=>modal.remove()
+  modal.onclick=e=>{
+   const b=modal.getBoundingClientRect()
+   if(e.target===modal&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))modal.close()
+  }
+  function show(){
+   modal.replaceChildren()
+   const item=items[pos],text=forumText(item)
+   const bar=add(modal,'div','lfbar')
+   add(bar,'strong','',item.name+' · '+item.desc)
+   const close=add(bar,'button','','×')
+   close.setAttribute('aria-label','关闭');close.onclick=()=>modal.close()
+   const body=add(modal,'div','lfbody')
+   const period=name+' · 第'+item.period+'期'+(item.prior?' · 往期':'')
+   add(body,'div','lfmeta',period+' · 本站生成'+(item.note?' · '+item.note:''))
+   if(item.k==='art'){
+    illustrated(body,add,{today:{date:item.date,id:item.period,picks:{art:state.forumArt}},artFlags:Array.from({length:26},(_,j)=>j===item.i)},0)
+   }else{
+    const banner=add(body,'div','lfbanner')
+    const bg=add(banner,'img','')
+    bg.alt=''
+    bg.onerror=()=>bg.remove()
+    bg.src=item.brand===4?'/api?art=121':item.brand===11?'/api?art=123':item.brand===10?'/api?art=13':item.brand<36?'/api?story='+item.brand:'/api?festival='+(item.brand-36)
+    add(banner,'strong','',item.name)
+    add(body,'div','lftext',text)
+   }
+   const controls=add(body,'div','lfcontrols')
+   const nav=(label,step)=>{
+    const b=add(controls,'button','',label)
+    b.disabled=items.length<2
+    b.onclick=()=>{pos=(pos+step+items.length)%items.length;show()}
+   }
+   nav('上一条',-1)
+   const copy=add(controls,'button','lfcopy',text?'复制内容':'复制图片')
+   copy.onclick=async()=>{
+    try{
+     if(text)await navigator.clipboard.writeText([period,item.name+' · '+item.desc,text,'本站生成 '+item.note].join('\n'))
+     else{
+      const canvas=body.querySelector('canvas')
+      if(!canvas||body.querySelector('a[hidden]'))return sayCopy('图片加载中')
+      await navigator.clipboard.write([new ClipboardItem({'image/png':new Promise(resolve=>canvas.toBlob(resolve))})])
+     }
+     sayCopy('已复制')
+    }catch{sayCopy(text?'请长按文字':'请保存图片')}
+   }
+   function sayCopy(msg){const old=text?'复制内容':'复制图片';copy.textContent=msg;setTimeout(()=>copy.textContent=old,1800)}
+   nav('下一条',1)
+   add(controls,'button','','返回').onclick=()=>modal.close()
+   add(body,'small','',(pos+1)+' / '+items.length)
+   modal.scrollTop=0
+  }
+  show();modal.showModal()
+ }
+ items.forEach((item,i)=>{
+  const btn=add(panel,'button','',headline(item))
+  btn.style.setProperty('--tone',colors[i%colors.length])
+  btn.onclick=()=>openItem(i)
+ })
+}
 function library(){
  if(!state?.reports)return
 
  const reports=state['reports'+(game||'')],links=state.info[1],root=$('#library')
- const fingerprint=JSON.stringify([game,reports,links,state.columnOrder,state.mixArt,state.sections,rows.slice(0,100).map(r=>[r.id,r.date,r.a,r.preset]),state.autoForum,state.forum,names()[game]])
+ const fingerprint=JSON.stringify([game,reports,links,state.columnOrder,state.columnRate,state.mixArt,state.sections,rows.slice(0,100).map(r=>[r.id,r.date,r.a,r.preset]),state.settings.name,state.forumArt,state.forum,names()[game]])
  if(lastReport===fingerprint)return
  lastReport=fingerprint
  root.replaceChildren()
@@ -3976,27 +4093,7 @@ function library(){
  }
  if(state.mixArt)interleaveArt(root,add)
  renderAnalysis(root,add)
- if(state.forum?.length){
-  const panel=add(root,'div','forum')
-  add(panel,'h2','','各大图库/论坛推荐')
-  for(const item of state.forum){
-   const btn=add(panel,'button','','➜ 【'+item.name+'】今天推荐【'+state.settings.name+'】'+item.desc)
-   btn.style.cssText='display:block;text-align:left;background:#fff;width:100%;padding:13px 10px;line-height:1.6;font-size:15px;font-weight:bold;border:none;border-bottom:1px solid #eee;cursor:pointer;border-left:4px solid currentColor;color:'+item.color
-   btn.onclick=()=>{
-    const modal=add(panel,'dialog','')
-    modal.style.cssText='margin:auto;padding:18px;background:white;color:#252535;width:min(92vw,460px);border:0;border-radius:16px;text-align:center;box-shadow:0 10px 60px #0006'
-    add(modal,'h3','',item.name+' · '+item.desc).style.color=item.color
-    const img=add(modal,'img','');img.style.cssText='max-width:100%;max-height:38vh;object-fit:contain';img.alt=item.name;img.referrerPolicy='no-referrer';img.onerror=()=>img.remove()
-    img.src='https://7788168.shop/static/49/'+encodeURIComponent(item.name)+'.png'
-    const line='第'+item.period+'期：'+item.content
-    add(modal,'p','',line).style.cssText='overflow-wrap:anywhere;font:bold 19px/1.7 sans-serif;padding:12px'
-    const copy=add(modal,'button','','复制内容'),back=add(modal,'button','','返回')
-    for(const b of [copy,back])b.style.cssText='background:#225693;color:white;padding:10px 18px;margin:5px;border:none;border-radius:8px;cursor:pointer'
-    copy.onclick=async()=>{try{await navigator.clipboard.writeText(line);copy.textContent='已复制'}catch{copy.textContent='请长按文字复制'}}
-    back.onclick=()=>modal.close();modal.onclose=()=>modal.remove();modal.showModal()
-   }
-  }
- }
+ localForum(root,add)
  const forum=$('#officialFooter')
  forum.replaceChildren()
  forum.hidden=true

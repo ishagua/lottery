@@ -1,4 +1,4 @@
-# 49图库 v2.3 部署手册
+# 49图库 v2.4 部署手册
 
 默认安装目录为 `/home/wwwroot/49tuku`。建议在全新服务器使用方式一。需要逐步检查 Nginx、证书、防火墙时使用方式二。两种方式任选其一。已有网站请先看第六节。
 
@@ -41,8 +41,8 @@ apt-get update
 
 ```bash
 cd /root
-base=https://raw.githubusercontent.com/ishagua/lottery/master/dist/v2.3
-curl -fLO "$base/49tuku-v2.3.zip"
+base=https://raw.githubusercontent.com/ishagua/lottery/v2.4/dist/v2.4
+curl -fLO "$base/49tuku-v2.4.zip"
 curl -fLO "$base/SHA256SUMS"
 sha256sum -c SHA256SUMS
 ```
@@ -50,13 +50,13 @@ sha256sum -c SHA256SUMS
 校验成功后可先预检。预检会询问四个域名并检查解析和程序，不写入部署目录，不能验证外网可达性。
 
 ```bash
-CHECK_ONLY=1 python3 /root/49tuku-v2.3.zip
+CHECK_ONLY=1 python3 /root/49tuku-v2.4.zip
 ```
 
 正式安装时再次输入域名。也可以跳过预检直接执行。
 
 ```bash
-python3 /root/49tuku-v2.3.zip
+python3 /root/49tuku-v2.4.zip
 ```
 
 ### 从 Git 源码一键部署
@@ -64,7 +64,7 @@ python3 /root/49tuku-v2.3.zip
 如果已使用发布包，请跳过此处。脚本会从源码打包并运行同一安装程序。
 
 ```bash
-git clone --branch v2.3 --depth 1 https://github.com/ishagua/lottery.git /root/lottery-v2
+git clone --branch v2.4 --depth 1 https://github.com/ishagua/lottery.git /root/lottery-v2
 cd /root/lottery-v2
 bash install-49tuku.sh
 ```
@@ -82,7 +82,7 @@ bash install-49tuku.sh
 ```bash
 set -e
 apt-get install -y nginx certbot nftables
-git clone --branch v2.3 --depth 1 https://github.com/ishagua/lottery.git /root/lottery-v2
+git clone --branch v2.4 --depth 1 https://github.com/ishagua/lottery.git /root/lottery-v2
 cd /root/lottery-v2
 APP=/home/wwwroot/49tuku
 CFG=/root/49tuku-config
@@ -217,35 +217,46 @@ systemctl cat 49tuku > "$B/unit.txt"
 if test -d /etc/letsencrypt; then cp -a /etc/letsencrypt "$B/"; fi
 ```
 
-**已有 Gallery 85 四站版** 若只需要 86–88 的后台改动，可在完成上述备份后，从 v2.0 源码目录运行以下命令。保留现有首页、证书、服务、站点绑定和数据。先比较差异，若自行修改过 server.py 或 admin.html，请合并本地改动后再替换。旧站的防火墙可单独按第三节第 3 步安装。更早的单站版本应先在备份副本中测试迁移。
+### 从 v2.3（Gallery 106）直接升级到 v2.4
+
+先完成上面的整站备份。累计补丁只更新 server.py、site/index.html、site/admin.html 和 VERSION。服务器已有自定义改动时，先预检，冲突则停止，保留输出并手工合并。已应用部分中间版本也要先预检。单独的 gallery111.zip 仅用于 Gallery 110，不能替代累计包。
 
 ```bash
-cd /root/lottery-v2
-python3 configure.py /root/49tuku-upgrade-config
-diff -u "$APP/server.py" /root/49tuku-upgrade-config/server.py || true
-diff -q "$APP/site/admin.html" site/admin.html || true
+cd /root
+base=https://raw.githubusercontent.com/ishagua/lottery/v2.4/dist/v2.4
+curl -fSLO "$base/upgrade-v2.3-v2.4.zip" &&
+curl -fSLO "$base/upgrade.sha256" &&
+sha256sum -c upgrade.sha256 &&
+CHECK_ONLY=1 python3 upgrade-v2.3-v2.4.zip
 ```
 
-输入原有四域名，顺序保持一致。以下替换使用原服务用户及文件权限，执行前确认无需保留额外改动。
+确认预检通过后，在维护窗口执行。服务重启后按第四节检查四个站点。
 
 ```bash
-set -e
-systemctl stop 49tuku
-cat /root/49tuku-upgrade-config/server.py > "$APP/server.py"
-cat site/admin.html > "$APP/site/admin.html"
+systemctl stop 49tuku && (
+  trap 'systemctl start 49tuku' EXIT
+  python3 /root/upgrade-v2.3-v2.4.zip
+)
+systemctl status 49tuku --no-pager
+curl -fsS http://127.0.0.1:3000/api?live -o /dev/null
+```
+
+若需整站回滚，将 B 设置为上面打印的完整备份目录。此操作恢复备份时的所有应用数据，保留故障现场供核查。不要与新版本同时运行。
+
+```bash
+APP=/home/wwwroot/49tuku
+test -s "$B/app/server.py" && test -s "$B/app/records.json" && test -s "$B/app/draws.sqlite3" &&
+systemctl stop 49tuku &&
+mv "$APP" "$APP.failed.$(date +%s)" &&
+cp -a "$B/app" "$APP" &&
 systemctl start 49tuku
-journalctl -u 49tuku -n 30 --no-pager
 ```
 
-如果仅需撤回上述代码替换，停止服务，从备份恢复两份文件后启动。若还需要恢复数据，先保留故障现场，再恢复整个 app 目录。整目录回滚会撤销备份后的数据变更。
+### v2.4 管理变化
 
-```bash
-# B 应指向上面打印的真实备份目录
-test -f "$B/app/server.py" && test -f "$B/app/site/admin.html" || exit 1
-systemctl stop 49tuku
-cp -a "$B/app/server.py" "$APP/server.py"
-cp -a "$B/app/site/admin.html" "$APP/site/admin.html"
-systemctl start 49tuku
-```
+- 主站默认入口为 /admin。管理员可修改入口及管理员、版主密钥。更改入口后旧路径关闭，请用密码管理器保存新地址。管理员密钥文件仍为 admin-key.txt，手动设置的版主密钥只保存校验值。
+- 预设管理支持七格定点替换、整组粘贴，首位 5–9 自动补零。管理员和版主均可操作。
+- 一键混排开启且采用量超过 81% 时，综合资料与排除区中间会追加图文插入位置。
+- 内容管理中的论坛推荐使用第一彩种本地已发布资料，四站各自选择 16、24、32 栏。默认 16 栏，优先补足首页未展示的内容。
 
-生产目录不建议直接 git pull。应用配置、运行数据和源码分开保存，并在升级前核对本地差异。
+跨服务器迁移、数据核对和切回旧站见 [迁移手册](MIGRATE.md)。
