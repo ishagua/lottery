@@ -1,6 +1,6 @@
-# 49图库 v2.4 · 换服务器并保留数据
+# 49图库 v2.5 · 换服务器并保留数据
 
-适用标准路径 /home/wwwroot/49tuku、systemd 服务 49tuku、已完成 SQLite 初始化的 v2.3 或 v2.4 四站版。目标机先安装 v2.4。建议先在隔离环境演练。两台机器都用 root，准备至少三倍运行数据的空闲空间。脚本支持解压后小于 8 GiB 的备份。
+适用标准路径 /home/wwwroot/49tuku、systemd 服务 49tuku、已完成 SQLite 初始化的 v2.3、v2.4 或 v2.5 四站版。目标机先安装 v2.5。建议先在隔离环境演练。两台机器都用 root，准备至少三倍运行数据的空闲空间。脚本支持解压后小于 8 GiB 的备份。
 
 | 迁移内容 | 处理方式 |
 |---|---|
@@ -16,9 +16,9 @@
 
 ```bash
 cd /root
-base=https://raw.githubusercontent.com/ishagua/lottery/v2.4
+base=https://raw.githubusercontent.com/ishagua/lottery/v2.5
 curl -fsSLO "$base/migrate49.py" &&
-curl -fsSLO "$base/dist/v2.4/migrate49.sha256" &&
+curl -fsSLO "$base/dist/v2.5/migrate49.sha256" &&
 sha256sum -c migrate49.sha256
 python3 migrate49.py --help
 df -h /root /home

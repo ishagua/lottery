@@ -2400,7 +2400,7 @@ $('#find').oninput=e=>{
 }
 $('#showHistory').onclick=()=>historyTab(1)
 $('#fold').onclick=()=>{let hide=$('#rollBody').hidden=!$('#rollBody').hidden;$('#fold').textContent=hide?'∨ 展开':'∧ 收起'}
-let order=[];const names=()=>[state.settings.name,'新澳门','香港彩','老澳门',state.xinya.name]
+let order=[];const names=()=>[state.settings.name,'新澳门','香港彩',null,state.xinya.name]
 const liveFor=i=>i===0?state.live:i===4?state.live4:null
 const widgets=['navs','rolling','remain','next','tag'].map(id=>{
  const node=$('#'+id),anchor=document.createComment(id)
@@ -3759,7 +3759,7 @@ function paintArt(canvas,img,no,rec,gameName,title,atlas){
 }
 function illustrated(root,add,reports,sourceGame=game){
  const enabled=reports?.artFlags
- if(![0,4,1,2,3].includes(sourceGame)||(reports?.idle&&!reports.artPreview)||!enabled?.some(Boolean))return
+ if(!state.activeGames.includes(sourceGame)||(reports?.idle&&!reports.artPreview)||!enabled?.some(Boolean))return
  const rec=reports.artPreview||reports.today,name=names()[sourceGame]
  const box=add(root,'div','recWrap artSection'),head=add(box,'div','recHead')
  add(head,'strong','',name+(rec.review?' · 图文资料':rec.retained?' · 往期图文资料':reports.idle?' · 下期图文资料':' · 图文资料'))
@@ -4194,7 +4194,7 @@ async function refresh(light=false){
   if(light&&d.revision!==state?.revision){queued=true;return}
   state={...state,...d}
   if(!light)window.dispatchEvent(new Event('contactUpdated'))
-  order=[0,4,1,2,3].filter(i=>i===0?state.settings.enabled!==false:i===4?state.xinya.enabled!==false:true)
+  order=state.activeGames.filter(i=>i===0?state.settings.enabled!==false:i===4?state.xinya.enabled!==false:true)
   if(!order.includes(game)){game=order[0];page=1}
   if(light)draw();else render()
   drawNotice()

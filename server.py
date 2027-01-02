@@ -93,6 +93,10 @@ def append_draws(db,i,rows):
 def load_rows(db,i):
     return [dict(id=k,date=d,a=json.loads(a),auto=True) for k,d,a in db.execute('SELECT issue,day,nums FROM draws WHERE game=? ORDER BY day DESC',(i,))]
 
+ACTIVE_GAMES=(0,4,1,2)
+SYNC_GAMES=(1,2)
+PICK_GAMES=ACTIVE_GAMES
+
 def init_db():
     seed=json.loads(Path('archive.json').read_text())
     with closing(sqlite3.connect(DB)) as db,db:
@@ -105,29 +109,25 @@ def init_db():
                 append_draws(db,30 if i==3 else i,state['rows'][i])
                 state['status'].pop(str(i),None)
         append_draws(db,1,json.loads(Path('macau.json').read_text()))
-        for i in (2,3):append_draws(db,i,seed[str(i)])
-        for i in (1,2,3):state['rows'][i]=load_rows(db,i)
-        for i,clock in [(1,'21:32'),(3,'22:32')]:
-            r=state['rows'][i][0]
+        append_draws(db,2,seed['2'])
+        # Keep archived draws in SQLite. Slot 3 stays empty to preserve IDs.
+        state['rows'][3]=[]
+        state['status'].pop('3',None)
+        for i in SYNC_GAMES:state['rows'][i]=load_rows(db,i)
+        if state['rows'][1]:
+            r=state['rows'][1][0]
             day=datetime.date.fromisoformat(r['date'])+datetime.timedelta(days=1)
             issue=int(r['id'][-3:])+1 if str(day.year)==r['date'][:4] else 1
-            state['status'][str(i)]=dict(ok=True,next=f'第{issue}期 {day} {clock}')
+            state['status'].setdefault('1',{})['next']=f'第{issue}期 {day} 21:32'
     state['sqliteImported']=True
     save()
 
 HK_SCHEDULE=Path('schedule.graphql').read_text()
-def in_window(t):
-    return t.hour in (21,22,23) and 30<=t.minute<=37
-
-def check_slot(i,t):
-    if t.hour==23 and t.minute==45:return 'late'
-    if not in_window(t) or (i==3 and t.hour==21):return None
-    return 'main' if t.hour==(22 if i==3 else 21) else 'retry'
-
 def hk_schedule(items,today):
     results=[datetime.date.fromisoformat(x['drawDate'][:10]) for x in items if x['status']=='Result']
     upcoming=sorted((datetime.date.fromisoformat(x['drawDate'][:10]),int(x['no'])) for x in items if x['status']=='Defined')
     result=dict(day=today.isoformat(),mode='unknown')
+    if results:result['lastResult']=max(results).isoformat()
     if today in results:result['mode']='done'
     if upcoming:
         day,no=upcoming[0]
@@ -146,7 +146,12 @@ def update_calendar(now):
         print('香港排期暂不可用',exc,flush=True)
         plan=dict(day=day.isoformat(),mode='unknown')
     with lock:
-        if plan!=state.get('hkPlan'):
+        previous=state.get('hkPlan',{})
+        if plan['mode']=='unknown' and previous.get('date')==day.isoformat():
+            plan.update(date=previous['date'],issue=previous.get('issue'))
+        if plan!=previous:
+            for d in (previous.get('date'),plan.get('lastResult'),previous.get('lastResult')):
+                if d and d<day.isoformat():state['hkDue']=max(d,state.get('hkDue',''))
             state['hkPlan']=plan
             save()
     return plan
@@ -160,84 +165,151 @@ def calendar_worker():
             plan=update_calendar(now)
             if plan['mode']!='unknown':last=slot
             else:
-                time.sleep(300 if in_window(now) else min(3600,max(30,(now.replace(hour=21,minute=29,second=0)-now).total_seconds())) if not slot[1] else 1800)
+                if slot[1]:
+                    time.sleep(60 if now.hour==21 else 300)
+                else:
+                    time.sleep(min(1800,max(15,(now.replace(hour=21,minute=29,second=0)-now).total_seconds())))
                 continue
         time.sleep(30)
 
 def fetch_draws(i,now,history):
     if i==2:return hk_fetch({'lastNDraw':30 if history else 3})
-    key='macaujc2' if i==1 else 'macaujc'
+    require(i==1)
     if history:
-        obj=jsfetch(f'https://history.macaumarksix.com/history/{key}/y/{now.year}')
+        obj=jsfetch(f'https://history.macaumarksix.com/history/macaujc2/y/{now.year}')
         return list(parse_macau(obj,now.year))
-    item=jsfetch('https://macaumarksix.com/api/'+key+'.com')[0]
-    require(str(item['type'])==('8' if i==1 else '7'))
+    item=jsfetch('https://api-macaujc.com/api/macaujc2.com')[0]
+    require(str(item['type'])=='8')
     return list(parse_macau(dict(code=200,result=True,data=[item]),int(item['expect'][:4])))
 
-def poll(i):
-    checked=retry=None
-    last_attempt=None
-    startup=True
-    while True:
-        now=datetime.datetime.now(CST)
-        today=now.date().isoformat()
-        slot=check_slot(i,now)
-        if i==1:
-            latest=state['rows'][1][0]['date'] if state['rows'][1] else ''
-            evening=(now.hour,now.minute)>=(21,32)
-            due=now.date() if evening else now.date()-datetime.timedelta(days=1)
-            if latest<due.isoformat() and not slot:
-                if startup or (evening and (now.hour,now.minute)<(23,45)
-                               and (last_attempt is None or time.monotonic()-last_attempt>=300)):
-                    slot='catchup'
-            startup=False
-        plan=state.get('hkPlan',{})
-        if not slot or (state['rows'][i] and state['rows'][i][0]['date']==today) or (
-            i==2 and plan.get('day')==today and plan.get('mode')=='off'):
-            time.sleep(12)
-            continue
-        if slot not in ('main','catchup'):
-            key=(today,now.hour,slot)
-            if retry==key or (slot=='retry' and now.minute<35):
-                time.sleep(12)
-                continue
-            retry=key
-        last_attempt=time.monotonic()
-        history=checked!=today
-        try:
-            try:
-                rows=fetch_draws(i,now,history if i==2 else False)
+# 北京时间，按时钟分档。网络等待时间不叠加到下一次轮询间隔。
+import queue
+sync_jobs={i:queue.Queue(maxsize=1) for i in SYNC_GAMES}
+sync_busy=set()
+sync_manual={}
+def queue_sync(data):
+    i=data.get('i')
+    require(type(i)==int and i in sync_jobs and set(data)=={'action','i'})
+    now=time.monotonic()
+    if i in sync_busy or not sync_jobs[i].empty():return
+    if now-sync_manual.get(i,-60)<15:return
+    sync_manual[i]=now
+    sync_jobs[i].put_nowait(True)
+
+def sync_interval(now,draw_day):
+    m=now.hour*60+now.minute
+    if not draw_day or m<1292:return 1800
+    if m<1293:return 30
+    if m<1294:return 15
+    if m<1305:return 30
+    if m<1320:return 60
+    return 300
+
+def sync_goal(i,now):
+    day=now.date()
+    today=day.isoformat()
+    evening=(now.hour,now.minute)>=(21,32)
+    if i==1:
+        return (day if evening else day-datetime.timedelta(days=1)).isoformat(),evening
+    plan=state.get('hkPlan',{})
+    mode=plan.get('mode') if plan.get('day')==today else None
+    known=plan.get('date')==today or mode in ('today','done') or state.get('hkDue')==today
+    if known and evening:return today,True
+    # 即使在非开奖日，仍要追补之前排期已到但未入库的结果。
+    dates=[state.get('hkDue',''),plan.get('lastResult','')]
+    if plan.get('date','')<today:dates.append(plan.get('date',''))
+    return max((d for d in dates if d and d<today),default=''),False
+
+def run_sync(i,now,target,history,force_history=False):
+    key=str(i)
+    stamp=int(time.time()*1000)
+    with lock:
+        s=dict(state['status'].get(key,{}),requested=stamp,ok=False,message='采集中')
+        state['status'][key]=s
+        if i==2 and target:state['hkDue']=max(target,state.get('hkDue',''))
+    try:
+        # 新澳门优先实时源，补采时独立访问年度源，实时源故障不阻断历史补采。
+        rows=[]
+        if i==2:
+            rows=fetch_draws(i,now,history)
+        else:
+            try:rows=fetch_draws(i,now,False)
             except Exception:
-                if i!=1 or slot=='main':raise
-                rows=[]
-            if i==1 and slot!='main' and not any(r['date']>=due.isoformat() for r in rows):
-                rows=fetch_draws(i,now,True)
-            if history and i!=2 and in_window(datetime.datetime.now(CST)):
-                try:rows+=fetch_draws(i,now,True)
-                except Exception as exc:print('年度补录失败',i,exc,flush=True)
-            require(rows and all(valid_draw(r) for r in rows))
+                if not history:raise
+            if history and not (any(r['date']==target for r in rows) and not force_history):
+                years={now.year}
+                if target:years.add(int(target[:4]))
+                if now.month==1 and now.day<=2:years.add(now.year-1)
+                for year in sorted(years,reverse=True):
+                    try:rows+=fetch_draws(i,now.replace(year=year),True)
+                    except Exception as exc:print('年度补录失败',i,year,repr(exc),flush=True)
+        require(rows and all(valid_draw(r) for r in rows))
+        with lock:
+            with closing(sqlite3.connect(DB)) as db,db:
+                added=append_draws(db,i,rows)
+                updated=load_rows(db,i)
+            # 离开事务后再发布。重复、旧期、冲突均不能刷新入库时间。
+            state['rows'][i]=updated
+            if added:
+                s['inserted']=int(time.time()*1000)
+            first=updated[0]
+            if i==1:
+                day=datetime.date.fromisoformat(first['date'])+datetime.timedelta(days=1)
+                issue=int(first['id'][-3:])+1 if str(day.year)==first['date'][:4] else 1
+                s['next']=f"第{issue}期 {day} 21:32"
+            if i==2 and first['date']==now.date().isoformat():
+                target=first['date']
+                state['hkDue']=target
+            due=next((x for x in updated if x['date']==target),None)
+            conflict=any(r['date']==target and (not due or r['id']!=due['id'] or
+                (r['a']!=due['a'] and not (i==2 and r['a'][-1]==due['a'][-1] and sorted(r['a'][:6])==sorted(due['a'][:6])))) for r in rows)
+            s['ok']=bool(due and not conflict)
+            s['message']=('来源冲突，保留原记录' if conflict else '已确认入库' if due else
+                          '等待当期结果' if target else '已检查近期记录，等待排期确认')
+            s['message']+=f' · 新增 {added} 期'
+            if s['ok']:s['stamp']=int(time.time()*1000)
+            state['status'][key]=s
+            save()
+    except Exception as exc:
+        print('开奖同步失败',i,repr(exc),flush=True)
+        with lock:
+            s.update(ok=False,message='请求或校验失败，等待重试')
+            state['status'][key]=s
+            save()
+
+def sync_worker(i):
+    last=None
+    first=True
+    while True:
+        try:
+            now=datetime.datetime.now(CST)
             with lock:
-                with closing(sqlite3.connect(DB)) as db,db:
-                    added=append_draws(db,i,rows)
-                    if added:updated=load_rows(db,i)
-                if added:state['rows'][i]=updated
-                status=dict(ok=True,stamp=int(time.time()*1000))
-                if i!=2:
-                    first=state['rows'][i][0]
-                    day=datetime.date.fromisoformat(first['date'])+datetime.timedelta(days=1)
-                    issue=int(first['id'][-3:])+1 if str(day.year)==first['date'][:4] else 1
-                    status['next']=f"第{issue}期 {day} "+('21:32' if i==1 else '22:32')
-                state['status'][str(i)]=status
-                if i==1 and slot!='main':
-                    print('新澳门补采',slot,'最新期号',first['id'],'新增',added,flush=True)
-                if added or history:save()
-        except Exception as e:
-            print('开奖同步失败',i,repr(e),flush=True)
-            with lock:state['status'][str(i)]=dict(ok=False)
-        checked=today
-        time.sleep(45 if i==2 else 30)
+                target,high=sync_goal(i,now)
+                missing=bool(target and not any(r['date']==target for r in state['rows'][i]))
+                unknown=i==2 and state.get('hkPlan',{}).get('mode','unknown')=='unknown'
+                interval=sync_interval(now,high)
+                slot=(target,interval,int(now.timestamp())//interval)
+                manual=not sync_jobs[i].empty()
+                if manual:sync_jobs[i].get_nowait()
+                pending=missing or (unknown and not high and not any(r['date']==now.date().isoformat() for r in state['rows'][i]))
+                run=manual or (first and not (high and not missing)) or (pending and last!=slot)
+                if run:sync_busy.add(i)
+            if run:
+                history=first or manual or not high or last is None or last[0]!=target or interval>=300
+                force_history=manual or first
+                last=slot
+                first=False
+                try:run_sync(i,now,target,history,force_history)
+                finally:
+                    with lock:sync_busy.discard(i)
+            # 排期更新和补采按秒观察，不在等待过程中持有全局锁。
+            time.sleep(min(1,interval-time.time()%interval))
+        except Exception as exc:
+            print('同步调度异常',i,repr(exc),flush=True)
+            time.sleep(3)
+
 state.setdefault('settings',dict(theme='mint',clock='22:33',seconds=45,name='澳门新新彩',notice='请理性看待开奖结果，历史数据仅供查阅。',admin='gold'))
-# Preserve existing indices for the three external feeds.
+# Preserve existing indices for the external feeds.
 GAMES={0:('settings','pending','live'),4:('xinya','pending4','live4')}
 def migrate():
     changed=False
@@ -397,7 +469,7 @@ def init_names(profiles):
         used.add(name)
 
 def first_art_name(profile):
-    for game in (0,4,1,2,3):
+    for game in ACTIVE_GAMES:
         if game in (0,4) and state['settings' if game==0 else 'xinya'].get('enabled') is False:
             continue
         flags=art_flags(game)
@@ -621,7 +693,7 @@ def generate_art(game,date,future=False):
         preview=state.get(local_name('hkArtPreview'),{})
         used=set() if future else set(bai_pair(date))
         if game!=2 and preview.get('date')==date:used.add(preview['art']['bai'])
-        for other in (1,2,3):
+        for other in SYNC_GAMES:
             used.add(state.get(pick_key('suggestions',other),{}).get(date,{}).get('art',{}).get('bai'))
         photo=rng.choice([x for x in range(25) if x!=12 and x not in used])
     extra=rng.sample([j for j in range(ART_POEM_COUNT) if j not in selected],12)
@@ -673,7 +745,6 @@ def separate_portraits(date):
             changed=True
     if changed:save()
 
-PICK_GAMES=(0,4,1,2,3)
 def pick_issue(game,date):
     if game==2:
         plan=state.get('hkPlan',{})
@@ -681,7 +752,7 @@ def pick_issue(game,date):
             return date[:4]+str(plan['issue']).zfill(3)
         return None
     day=datetime.date.fromisoformat(date)
-    if game in (1,3) and state['rows'][game]:
+    if game==1 and state['rows'][game]:
         prev=state['rows'][game][0]
         if prev['date'][:4]==date[:4] and prev['date']<date:
             return date[:4]+str(int(prev['id'][-3:])+(day-datetime.date.fromisoformat(prev['date'])).days).zfill(3)
@@ -691,9 +762,10 @@ def pick_cutoff(game,date):
     if game in GAMES:
         job=state.get(GAMES[game][1])
         return job['start'] if job and job['date']==date else start(date,state[GAMES[game][0]])
-    return start(date,dict(clock={1:'21:32',2:'21:30',3:'22:32'}[game]))
+    return start(date,dict(clock={1:'21:32',2:'21:30'}[game]))
 
 def recommendations(now,game=0):
+    require(game in PICK_GAMES)
     date=datetime.datetime.fromtimestamp(now,CST).date().isoformat()
     archive=state.setdefault(pick_key('suggestions',game),{})
     entry=normalize(archive.get(date))
@@ -1004,7 +1076,7 @@ def advance(now):
 SECTION_DEFAULTS=dict(analysis=True,sign=True,num=True,wave=True)
 def public(now,light=False,admin=False):
     advance(now)
-    res=dict(now=now,revision=public_revision(now),timezone="UTC+08:00",settings=state['settings'],live=None,last=state['rows'][0][0]['id'] if state['rows'][0] else '')
+    res=dict(activeGames=ACTIVE_GAMES,now=now,revision=public_revision(now),timezone="UTC+08:00",settings=state['settings'],live=None,last=state['rows'][0][0]['id'] if state['rows'][0] else '')
     res['noticeEnabled']=state.get('noticeEnabled',True)
     if not admin and not res['noticeEnabled']:
         res['settings']=dict(res['settings'],notice='')
@@ -1014,8 +1086,10 @@ def public(now,light=False,admin=False):
     if not light:res['mixArt']=state['siteProfiles'][SITE.get()].get('mixArt',False)
     profile=state['siteProfiles'][SITE.get()]
     res['showContact']=profile.get('showContact') is True
-    if not light:res.update(rows=state['rows'],info=state['info'],status=state['status'],reports=report(now,admin),reports4=report(now,admin,4),reports1=report(now,admin,1),reports2=report(now,admin,2),reports3=report(now,admin,3),contact=profile.get('contact',state.get('contact',{})) if admin or res['showContact'] else {})
+    if not light:res.update(rows=state['rows'],info=state['info'],status=state['status'],contact=profile.get('contact',state.get('contact',{})) if admin or res['showContact'] else {})
     if not light:
+        for game in PICK_GAMES:
+            res['reports'+str(game or '')]=report(now,admin,game)
         res.update(extraGroups=EXTRA,signKinds=KINDS)
         res['revision']=public_revision(now)
         res['forum']=[]
@@ -1163,7 +1237,7 @@ def next_slot(i,now):
     return dict(date=str(day),id=day.strftime('%Y%j'))
 
 def moderator_view(now):
-    out=dict(role='moderator',now=now,rows=state['rows'],status=state['status'],
+    out=dict(role='moderator',activeGames=ACTIVE_GAMES,now=now,rows=state['rows'],status=state['status'],
              hkPlan={'mode':state.get('hkPlan',{}).get('mode')},sites=[
         dict(host=p['host'],showContact=p.get('showContact',False),contact=p.get('contact',state.get('contact',{}))) for p in state['siteProfiles']])
     for i,(cfg,pending,_) in GAMES.items():
@@ -1175,6 +1249,11 @@ def moderator_view(now):
 def moderator_action(data,now,user):
     action=data.get('action')
     if action=='read' and set(data)=={'action'}:return moderator_view(now)
+    if action=='syncNow':
+        queue_sync(data)
+        log_staff(user,action,data['i'],now)
+        save()
+        return moderator_view(now)
     if action in ('historyEdit','historyDelete'):
         i=data['i']
         fields={'action','i','id','date','before'}
@@ -1224,6 +1303,9 @@ def admin_view(now):
 def process(data,now,moderator=None):
     advance(now)
     action=data.get('action')
+    if action=='syncNow':
+        queue_sync(data)
+        return admin_view(now)
     game=data.get('i',0)
     require(type(game)==int and game in (PICK_GAMES if action in ('pickFlags','editPick') else GAMES))
     if action in ('schedule','cancel'):require(game in GAMES)
@@ -1550,5 +1632,5 @@ if __name__=='__main__':
     recommendations(time.time())
     threading.Thread(target=calendar_worker,daemon=True).start()
     threading.Thread(target=ticker,daemon=True).start()
-    for i in (1,2,3):threading.Thread(target=poll,args=(i,),daemon=True).start()
+    for i in SYNC_GAMES:threading.Thread(target=sync_worker,args=(i,),daemon=True).start()
     ThreadingHTTPServer(('127.0.0.1',3000),Handler).serve_forever()

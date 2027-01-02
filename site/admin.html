@@ -136,7 +136,7 @@ main .primary,#login button{background:var(--a);color:#162333;border-color:trans
 <button class="primary" id="saveNotice113">保存全站公告</button></section></div>
 <div class="tab" hidden><section><h2>彩种名称与开奖时间</h2>
 <style>input[role=switch]{background:radial-gradient(circle at 12px center,white 9px,transparent 10px),#858990}input[role=switch]:checked{background:radial-gradient(circle at 32px center,white 9px,transparent 10px),#188552}</style><p>关闭只影响前台显示，预设任务和历史记录保留。</p><label style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" role="switch" id="enabled" style="appearance:none;width:44px;height:24px;border:0;border-radius:20px;margin:0;padding:0;cursor:pointer">前台显示开奖及推荐</label><label>第一个彩种名称<input id="name" maxlength="12"></label><label>滚球风格<select id="effect"><option value="classic">经典逐球（原版）</option><option value="drum">金彩摇奖机 · 彩球碰撞</option><option value="popup">弹出开奖 · 逐球弹出</option><option value="orbit">星轨聚光 · 环绕出球</option></select></label><div class="grid"><label>每日开奖时间（北京时间）<input id="clock" type="time"></label><label>滚球时长（45–60 秒）<input id="seconds" type="number" min="45" max="60" step="1"></label></div><hr style="border:0;border-top:1px solid #ddd;margin:14px 0 22px"><label style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" role="switch" id="enabled4" style="appearance:none;width:44px;height:24px;border:0;border-radius:20px;margin:0;padding:0;cursor:pointer">前台显示开奖</label><label>第二个彩种名称<input id="name4" maxlength="12"></label><label>滚球风格<select id="effect4"><option value="classic">经典逐球（原版）</option><option value="drum">金彩摇奖机 · 彩球碰撞</option><option value="popup">弹出开奖 · 逐球弹出</option><option value="orbit">星轨聚光 · 环绕出球</option></select></label><div class="grid"><label>每日开奖时间（北京时间）<input id="clock4" type="time"></label><label>滚球时长（45–60 秒）<input id="seconds4" type="number" min="45" max="60" step="1"></label></div>
-<p>修改时间会同步调整尚未开始的预设。每期需单独设置号码，无预设时不会自动生成结果。新澳门、香港彩和老澳门集中在北京时间 21、22、23 点的 30–37 分同步，未出结果时 23:45 补查，历史只读。</p>
+<p>修改时间会同步调整尚未开始的预设。每期需单独设置号码，无预设时不会自动生成结果。新澳门和香港彩按开奖日分时段同步，可在同步管理中手动补采，历史只读。</p>
 <button class="primary" id="saveTime">保存开奖设置</button></section></div>
 <div class="tab" id="presetTab" hidden><div id="presetForm">
 <section><h2>下一期预设</h2><label>选择彩种<select id="planGame"><option value="0">澳门新新彩</option><option value="4">新亚彩</option></select></label><div class="pending stat"></div><div id="modify"><button id="edit">编辑预设</button><button class="bad" id="cancel">取消预设</button></div></section>
@@ -170,11 +170,11 @@ main .primary,#login button{background:var(--a);color:#162333;border-color:trans
 #pickDialog::backdrop{background:#0b152967}#pickDialog textarea{min-height:90px}
 #pickRows[inert]{opacity:.5}
 </style>
-<div id="pickPanel" class="tab" hidden><section><h2>推荐板块开关</h2><label>管理彩种<select id="pickGame"><option value="0"></option><option value="4"></option><option value="1"></option><option value="2"></option><option value="3"></option></select></label><label>当期资料显示时间（北京时间）<select id="releaseHour"><option value="0">00:00（生成后立即显示）</option><option value="4">04:00</option><option value="8">08:00</option><option value="12">12:00</option><option value="16">16:00</option><option value="17">17:00</option></select></label><p id="recSummary"></p><div id="pickSwitches"></div><button id="savePickFlags" class="primary">保存资料设置</button></section>
+<div id="pickPanel" class="tab" hidden><section><h2>推荐板块开关</h2><label>管理彩种<select id="pickGame"><option value="0"></option><option value="4"></option><option value="1"></option><option value="2"></option></select></label><label>当期资料显示时间（北京时间）<select id="releaseHour"><option value="0">00:00（生成后立即显示）</option><option value="4">04:00</option><option value="8">08:00</option><option value="12">12:00</option><option value="16">16:00</option><option value="17">17:00</option></select></label><p id="recSummary"></p><div id="pickSwitches"></div><button id="savePickFlags" class="primary">保存资料设置</button></section>
 <section><h2>本期与近十期推荐</h2><select id="pickPeriod" aria-label="推荐期号"></select><div id="pickRows"></div></section></div>
 <dialog id="pickDialog"><h2 id="pickCaption"></h2><p id="pickHelp"></p><textarea id="pickInput" aria-label="推荐内容"></textarea><p id="pickError" style="color:#b42b14"></p><button class="primary" id="savePick">保存内容</button> <button onclick="this.closest('dialog').close()">取消</button></dialog>
 
-<div class="tab" hidden><section><h2>版主管理</h2><p>版主可预设新新彩和新亚彩下一期号码，管理四站客服，查看同步状态和查询五个彩种的历史开奖记录，并可编辑、删除新新彩和新亚彩的历史号码。登录时填写账号和系统生成的密钥。</p>
+<div class="tab" hidden><section><h2>版主管理</h2><p>版主可预设新新彩和新亚彩下一期号码，管理四站客服，查看同步状态和查询四个彩种的历史开奖记录，并可编辑、删除新新彩和新亚彩的历史号码。登录时填写账号和系统生成的密钥。</p>
 <label>版主账号<input id="staffName" maxlength="32" placeholder="2–32 位英文字母、数字、短横线或下划线"></label><button id="newStaff" class="primary">添加版主</button>
 <div id="staffKey" hidden><label><span id="staffFor"></span><input id="staffSecret" readonly autocomplete="off" onclick="this.select()"></label><button id="hideSecret">隐藏密钥</button></div><div id="staffList"></div></section></div>
 <div class="tab" id="staffContacts" hidden></div>
@@ -218,7 +218,7 @@ function lunarYear(date){
 }
 function animal(n,date){return '鼠牛虎兔龙蛇马羊猴鸡狗猪'[(lunarYear(date)-3-n)%12]}
 const stamp=ms=>eastDate(ms).toISOString().slice(0,19).replace('T',' ')
-const order=[0,4,1,2,3],names=()=>[state.settings.name,'新澳门','香港彩','老澳门',state.xinya.name]
+const names=()=>[state.settings.name,'新澳门','香港彩',null,state.xinya.name]
 const selected=()=>+$('#planGame').value
 const activePlan=()=>selected()===4?state.pending4:state.pending
 const activeCfg=()=>selected()===4?state.xinya:state.settings
@@ -396,7 +396,7 @@ function fillSites(){
   const randomName=document.createElement('button')
   randomName.type='button';randomName.textContent='按首图取名'
   box.firstName=()=>{
-   for(const g of [0,4,1,2,3]){
+   for(const g of state.activeGames){
     if((g===0&&state.settings.enabled===false)||(g===4&&state.xinya.enabled===false))continue
     const flags=state['reports'+(g||'')]?.artFlags
     const n=s.columnOrder.art.find(j=>flags?.[j]&&checks.some(c=>c.value==='art'+j&&c.checked))
@@ -636,8 +636,8 @@ function tick(){
   return c.name+' · '+(job?'第 '+job.id+' 期 · '+stamp(job.start*1000)+' · '+job.seconds+' 秒 · '+job.a.map(pad).join(' ')+' · '+(now<job.start*1000?'待开始':'公布中'):'暂无预设 · 每日 '+c.clock+' · '+c.seconds+' 秒')
  }
  all('.pending')[0].innerText=[0,4].map(describe).join('\n')
- all('.pending')[1].textContent=current===3?'老澳门 · 自动采集，手动补录优先':describe(current)
- $('#modify').hidden=current===3||!p||now>=p.start*1000
+ all('.pending')[1].textContent=describe(current)
+ $('#modify').hidden=!p||now>=p.start*1000
 }
 setInterval(tick,500);setInterval(()=>{if(state)reload()},15000)
 function summary(){
@@ -647,7 +647,7 @@ function summary(){
  }
  if(tab===3)sideHistory()
  for(const opt of $('#pickGame').options)opt.textContent=names()[+opt.value]
- $('#recSummary').textContent='五个彩种独立设置。北京时间每日 00:00 生成并保存全部栏目。关闭栏目只隐藏前台展示。显示时间保存后立即生效，往期资料继续显示。'
+ $('#recSummary').textContent='四个彩种独立设置。北京时间每日 00:00 生成并保存全部栏目。关闭栏目只隐藏前台展示。显示时间保存后立即生效，往期资料继续显示。'
  pickManager()
  for(const opt of $('#planGame').options)opt.textContent=names()[+opt.value]
  tick()
@@ -733,8 +733,29 @@ function artSlots(groups,rate,left){
  return slots
 }
 function drawRecords(){
- $('#sync').innerText=names().slice(1,4).map((name,i)=>{let s=state.status[i+1];return name+(i===1&&state.hkPlan?.mode==='off'?' · 今晚不开奖':'')+' · '+state.rows[i+1].length+' 期 · '+(!s?'等待晚间同步':s.ok?'正常':'上次同步失败')+' · '+(s?.stamp?stamp(s.stamp):'暂无记录')}).join('\n\n')
- let i=$('#game').selectedIndex;$('#game').replaceChildren(...order.map(k=>new Option(names()[k],k)));$('#game').selectedIndex=Math.max(i,0)
+ const panel=$('#sync')
+ panel.replaceChildren()
+ for(const i of [1,2]){
+  const info=state.status[i]||{},rows=state.rows[i],box=document.createElement('section')
+  const title=document.createElement('strong')
+  title.textContent=names()[i]+' · '+rows.length+' 期 · 最新 '+(rows[0]?.id||'—')+(i===2&&state.hkPlan?.mode==='off'?' · 今晚不开奖':'')
+  const detail=document.createElement('p')
+  detail.style.whiteSpace='pre-line'
+  box.append(title,detail)
+  {
+   detail.textContent=(info.message||'等待检查')+'\n最后请求时间　'+(info.requested?stamp(info.requested):'暂无记录')+'\n成功入库时间　'+(info.inserted?stamp(info.inserted):'暂无记录')
+   const button=document.createElement('button')
+   button.textContent='手动补采'+names()[i]
+   button.onclick=async()=>{
+    button.disabled=true
+    if(await write({action:'syncNow',i}))say('已提交补采，重复请求会合并。稍后刷新状态查看结果。')
+    button.disabled=false
+   }
+   box.append(button)
+  }
+  panel.append(box)
+ }
+ let i=$('#game').selectedIndex;$('#game').replaceChildren(...state.activeGames.map(k=>new Option(names()[k],k)));$('#game').selectedIndex=Math.max(i,0)
  list()
 }
 $('#adminTheme').onchange=e=>document.body.className=e.target.value
@@ -968,8 +989,6 @@ function board(fromInput=false){
  }
 }
 function resetPick(){
- $('#method').options[0].disabled=selected()===3
- if(selected()===3)$('#method').value='manual'
  let plan=$('#method').value==='plan',now=Date.now()+offset,date=stamp(now).slice(0,10)
  if(plan&&(stamp(now).slice(11,16)>=activeCfg().clock||state.rows[selected()][0]?.date===date))date=stamp(now+86400000).slice(0,10)
  $('#day').value=isMod()?activeCfg().slot.date:date;autoIssue()
@@ -980,14 +999,13 @@ function resetPick(){
 }
 function autoIssue(){let d=$('#day').value;if(d)$('#issue').value=d.slice(0,4)+String(1+(Date.parse(d)-Date.parse(d.slice(0,4)+'-01-01'))/86400000).padStart(3,'0')}
 $('#day').onchange=()=>{autoIssue();board(true)};$('#method').onchange=resetPick
-$('#planGame').onchange=()=>{$('#method').value=selected()===3?'manual':'plan';resetPick();tick()}
+$('#planGame').onchange=()=>{$('#method').value='plan';resetPick();tick()}
 function edit(r,m){if(m!=='plan')$('#planGame').value=m;$('#method').value=m==='plan'?'plan':'manual';tick();resetPick();$('#day').value=r.date;$('#issue').value=r.id;pick=r.a.slice();board();go(3)}
 $('#edit').onclick=()=>edit(activePlan(),'plan')
 $('#cancel').onclick=async()=>{if(confirm('取消当前预设？')&&await write({action:'cancel',i:selected()}))resetPick()}
 $('#publish').onclick=async()=>{
  const method=$('#method').value,date=$('#day').value,plan=method==='plan'
  let id=$('#issue').value.trim()
- if(plan&&selected()===3)return say('老澳门仅支持补录')
  if(!date||!/^\d{1,12}$/.test(id)||!completePick())return say('请填写期号、日期并选满七个号码')
  if(id.length<=3)id=date.slice(0,4)+id.padStart(3,'0')
  if(!confirm((plan?(activePlan()?'替换已有预设':'保存定时预设'):'立即公开或覆盖本期')+'？\n'+names()[selected()]+' · '+id+' · '+date+'\n'+pick.map(pad).join(' ')))return

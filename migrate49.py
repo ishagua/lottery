@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""49图库 v2.4 · 仅迁移应用数据，保留目标域名。"""
+"""49图库 v2.5 · 仅迁移应用数据，保留目标域名。"""
 import argparse, hashlib, json, os, re, shutil, sqlite3, subprocess, tempfile, time, urllib.request, zipfile
 from pathlib import Path
 
