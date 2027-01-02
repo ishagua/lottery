@@ -128,7 +128,12 @@ main .primary,#login button{background:var(--a);color:#162333;border-color:trans
 <p>子站域名需先配置 DNS、证书与 Nginx。更换域名会沿用该站资料。切换风格可在这里一次保存四站。</p>
 <button class="primary" id="saveSites">保存站点设置</button></section>
 <section id="sectionSettings"><h2>首页资料区域</h2><p>所有彩种共用。关闭历史数据分析后，保留其下各分类的设置。</p><div class="pickSwitchGrid"></div><button id="saveSections" class="primary">保存显示设置</button></section>
-<section><h2>控制台风格</h2><select id="adminTheme"><option value="gold">经典黑金</option><option value="blue">午夜蓝</option><option value="light">浅色青绿</option></select><label>顶部公告<textarea id="notice" maxlength="250" rows="3"></textarea></label><button class="primary" id="saveStyle">保存风格与公告</button></section></div>
+<section><h2>控制台风格</h2><select id="adminTheme"><option value="gold">经典黑金</option><option value="blue">午夜蓝</option><option value="light">浅色青绿</option></select><button class="primary" id="saveStyle">保存风格</button></section>
+<section id="noticePanel113"><h2>全站滚动公告</h2>
+<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" role="switch" id="noticeEnabled113" style="width:20px;height:20px;margin:0">主站和三个子站统一显示公告</label>
+<p>五种风格共用以下内容。关闭后隐藏公告栏，保留原文。多行文字按顺序循环播放。</p>
+<label>公告内容（最多 250 字）<textarea id="notice" maxlength="250" rows="4"></textarea></label>
+<button class="primary" id="saveNotice113">保存全站公告</button></section></div>
 <div class="tab" hidden><section><h2>彩种名称与开奖时间</h2>
 <style>input[role=switch]{background:radial-gradient(circle at 12px center,white 9px,transparent 10px),#858990}input[role=switch]:checked{background:radial-gradient(circle at 32px center,white 9px,transparent 10px),#188552}</style><p>关闭只影响前台显示，预设任务和历史记录保留。</p><label style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" role="switch" id="enabled" style="appearance:none;width:44px;height:24px;border:0;border-radius:20px;margin:0;padding:0;cursor:pointer">前台显示开奖及推荐</label><label>第一个彩种名称<input id="name" maxlength="12"></label><label>滚球风格<select id="effect"><option value="classic">经典逐球（原版）</option><option value="drum">金彩摇奖机 · 彩球碰撞</option><option value="popup">弹出开奖 · 逐球弹出</option><option value="orbit">星轨聚光 · 环绕出球</option></select></label><div class="grid"><label>每日开奖时间（北京时间）<input id="clock" type="time"></label><label>滚球时长（45–60 秒）<input id="seconds" type="number" min="45" max="60" step="1"></label></div><hr style="border:0;border-top:1px solid #ddd;margin:14px 0 22px"><label style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" role="switch" id="enabled4" style="appearance:none;width:44px;height:24px;border:0;border-radius:20px;margin:0;padding:0;cursor:pointer">前台显示开奖</label><label>第二个彩种名称<input id="name4" maxlength="12"></label><label>滚球风格<select id="effect4"><option value="classic">经典逐球（原版）</option><option value="drum">金彩摇奖机 · 彩球碰撞</option><option value="popup">弹出开奖 · 逐球弹出</option><option value="orbit">星轨聚光 · 环绕出球</option></select></label><div class="grid"><label>每日开奖时间（北京时间）<input id="clock4" type="time"></label><label>滚球时长（45–60 秒）<input id="seconds4" type="number" min="45" max="60" step="1"></label></div>
 <p>修改时间会同步调整尚未开始的预设。每期需单独设置号码，无预设时不会自动生成结果。新澳门、香港彩和老澳门集中在北京时间 21、22、23 点的 30–37 分同步，未出结果时 23:45 补查，历史只读。</p>
@@ -311,13 +316,16 @@ function moderatorPanel(){
  $('#method').value='plan';$('#method').parentElement.hidden=true
  $('#cancel').hidden=true;$('#day').disabled=true;$('#issue').readOnly=true
  for(const opt of $('#planGame').options)opt.textContent=names()[+opt.value]
- state.sites.forEach(({host,contact},site)=>{
+ state.sites.forEach(({host,contact,showContact},site)=>{
   const box=document.createElement('section')
   box.innerHTML='<h2></h2><div class="grid"><label>微信<input maxlength="64"></label><label>QQ<input maxlength="32"></label></div><label>其他联系方式或服务时间<textarea maxlength="160" rows="2"></textarea></label><button class="primary">保存本站客服</button>'
   box.querySelector('h2').textContent=(site?'子站 '+site:'主站')+' · '+(host||'未绑定')
   const keys=['wechat','qq','other'],fields=[...box.querySelectorAll('input,textarea')]
+  box.querySelector('h2').insertAdjacentHTML('afterend','<label><input class="showContact112" type="checkbox" role="switch">右下角显示「联系客服」</label>')
+  const toggle=box.querySelector('.showContact112')
+  toggle.checked=showContact===true
   fields.forEach((f,i)=>f.value=contact[keys[i]]||'')
-  box.querySelector('button').onclick=()=>write({action:'siteContact',site,host,contact:Object.fromEntries(fields.map((f,i)=>[keys[i],f.value.trim()]))})
+  box.querySelector('button').onclick=()=>write({action:'siteContact',site,host,showContact:toggle.checked,contact:Object.fromEntries(fields.map((f,i)=>[keys[i],f.value.trim()]))})
   $('#staffContacts').append(box)
  })
  resetPick();tick();drawRecords();go(3)
@@ -436,7 +444,7 @@ function fillSites(){
   const area=box.querySelector('.categories97'),checks=[]
   const support=document.createElement('details')
   support.style.marginTop='12px'
-  support.innerHTML='<summary style="cursor:pointer">本站客服联系方式</summary><div class="grid"><label>微信<input data-help="wechat" maxlength="64"></label><label>QQ<input data-help="qq" maxlength="32"></label></div><label>其他联系方式或服务时间<textarea rows="2" data-help="other" maxlength="160"></textarea></label><p>仅在本站的悬浮客服窗口公开，留空的项目不显示。</p>'
+  support.innerHTML='<summary style="cursor:pointer">本站客服联系方式</summary><div class="grid"><label>微信<input data-help="wechat" maxlength="64"></label><label>QQ<input data-help="qq" maxlength="32"></label></div><label>其他联系方式或服务时间<textarea rows="2" data-help="other" maxlength="160"></textarea></label><p>开启「右下角显示联系客服」并保存后公开，关闭会保留联系方式。</p>'
   for(const field of support.querySelectorAll('[data-help]'))field.defaultValue=field.value=(s.contact??state.contact)?.[field.dataset.help]||''
   const mix=footer.cloneNode(true)
   mix.firstChild.className='mixArt'
@@ -445,7 +453,11 @@ function fillSites(){
   const hint=document.createElement('p')
   hint.textContent='每处穿插 1–2 栏图文。采用量超过 81% 时，综合资料和排除各在中间加插一组，剩余图文放在末尾。前台还会按各彩种的栏目开关过滤。'
   box.querySelector('.counts97').after(mix,hint)
-  box.querySelector('.other97').append(footer)
+  const service=footer.cloneNode(true)
+  service.firstChild.className='showContact112'
+  service.firstChild.defaultChecked=service.firstChild.checked=s.showContact===true
+  service.lastChild.textContent='右下角显示「联系客服」'
+  box.querySelector('.other97').append(footer,service)
   box.firstChild.append(support)
   const preview=box.querySelector('.flow97')
   box.manual={...s.manualColumns}
@@ -592,6 +604,8 @@ $('#saveSites').onclick=async()=>{
  const sites=Array.from($('#siteProfiles').children,box=>({rate:Number(box.querySelector('.rate96').value||state.sites[Array.from(box.parentElement.children).indexOf(box)].rate),siteName:box.querySelector('.siteName').value.trim(),mixArt:box.querySelector('.mixArt').checked,manualColumns:box.manual,rematch:box.rematch,host:box.querySelector('.host97').value.trim().toLowerCase().replace(/\.$/,''),theme:box.querySelector('select').value,contact:Object.fromEntries(Array.from(box.querySelectorAll('[data-help]'),f=>[f.dataset.help,f.value.trim()])),officialLinks:box.querySelector('.officialToggle').checked,columns:Array.from(box.querySelectorAll('.categories97 input:checked'),c=>c.value)}))
  // Do not overwrite another operator's contact changes when saving a theme.
  Array.from($('#siteProfiles').children).forEach((box,i)=>{
+  const toggle=box.querySelector('.showContact112')
+  if(toggle.checked!==toggle.defaultChecked)sites[i].showContact=toggle.checked
   if(Array.from(box.querySelectorAll('[data-help]')).every(f=>f.value===f.defaultValue))delete sites[i].contact
  })
  if([...$('#siteProfiles').children].some(b=>b.busy))return say('请等待栏目匹配完成')
@@ -607,6 +621,7 @@ function fill(){
 
  const c=state.settings;choose(c.theme);document.body.className=$('#adminTheme').value=c.admin
  $('#effect').value=c.effect||'classic'; $('#enabled').checked=c.enabled!==false;$('#effect4').value=state.xinya.effect||'classic';$('#enabled4').checked=state.xinya.enabled!==false
+ $('#noticeEnabled113').checked=state.noticeEnabled!==false
  for(const f of ['name','notice','clock','seconds'])$('#'+f).value=c[f]
  for(const f of ['name','clock','seconds'])$('#'+f+'4').value=state.xinya[f]
  for(const line of state.info[1].split('\n').filter(x=>x.trim())){const [title,...parts]=line.split('|');addLink(title,parts.join('|'))}
@@ -723,9 +738,17 @@ function drawRecords(){
  list()
 }
 $('#adminTheme').onchange=e=>document.body.className=e.target.value
+$('#saveNotice113').onclick=async()=>{
+ const enabled=$('#noticeEnabled113').checked,text=$('#notice').value.trim()
+ if(enabled&&!text){$('#notice').focus();return say('请填写公告内容')}
+ if(await write({action:'notice',enabled,text})){
+  $('#notice').value=state.settings.notice
+  say(enabled?'四站滚动公告已开启':'四站公告已隐藏')
+ }
+}
 $('#saveStyle').onclick=async()=>{
  if(state.sites.slice(1).some(p=>p.host&&p.theme===theme))return say('该风格已绑定子站，请在站点与域名中交换风格')
- if(await write({action:'settings',settings:{...state.settings,theme,admin:$('#adminTheme').value,notice:$('#notice').value.trim()}}))fillSites()
+ if(await write({action:'settings',settings:{...state.settings,theme,admin:$('#adminTheme').value}}))fillSites()
 }
 $('#saveTime').onclick=async()=>{if(await write({action:'settings',settings:{...state.settings,effect:$('#effect').value,enabled:$('#enabled').checked,name:$('#name').value.trim(),clock:$('#clock').value,seconds:+$('#seconds').value},xinya:{effect:$('#effect4').value,enabled:$('#enabled4').checked,name:$('#name4').value.trim(),clock:$('#clock4').value,seconds:+$('#seconds4').value}}))resetPick()}
 function addLink(title='',url=''){

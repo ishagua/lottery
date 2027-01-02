@@ -485,7 +485,9 @@ def configure_sites(items):
         mix=item.get('mixArt',profile.get('mixArt',False))
         require(type(official) is bool and type(mix) is bool)
         contact=checked_contact(item['contact']) if 'contact' in item else profile.get('contact',state.get('contact',{}))
-        updated=dict(profile,rate=rate,siteName=site_name.strip(),contact=contact,host=host,defaultColumns=default,officialLinks=official,mixArt=mix)
+        visible=item.get('showContact',profile.get('showContact',False))
+        require(type(visible) is bool)
+        updated=dict(profile,showContact=visible,rate=rate,siteName=site_name.strip(),contact=contact,host=host,defaultColumns=default,officialLinks=official,mixArt=mix)
         manual=item.get('manualColumns',overrides(profile))
         require(type(manual)==dict and all(k in allowed and type(v)==bool for k,v in manual.items()))
         if rate!=profile['rate'] or theme!=profile['theme'] or item.get('rematch') is True:
@@ -1003,11 +1005,16 @@ SECTION_DEFAULTS=dict(analysis=True,sign=True,num=True,wave=True)
 def public(now,light=False,admin=False):
     advance(now)
     res=dict(now=now,revision=public_revision(now),timezone="UTC+08:00",settings=state['settings'],live=None,last=state['rows'][0][0]['id'] if state['rows'][0] else '')
+    res['noticeEnabled']=state.get('noticeEnabled',True)
+    if not admin and not res['noticeEnabled']:
+        res['settings']=dict(res['settings'],notice='')
     res['columnRate']=state['siteProfiles'][SITE.get()]['rate']
     res['columnOrder']=state['siteProfiles'][SITE.get()]['columnOrder']
     res['siteName']=state['siteProfiles'][SITE.get()].get('siteName','')
     if not light:res['mixArt']=state['siteProfiles'][SITE.get()].get('mixArt',False)
-    if not light:res.update(rows=state['rows'],info=state['info'],status=state['status'],reports=report(now,admin),reports4=report(now,admin,4),reports1=report(now,admin,1),reports2=report(now,admin,2),reports3=report(now,admin,3),contact=state['siteProfiles'][SITE.get()].get('contact',state.get('contact',{})))
+    profile=state['siteProfiles'][SITE.get()]
+    res['showContact']=profile.get('showContact') is True
+    if not light:res.update(rows=state['rows'],info=state['info'],status=state['status'],reports=report(now,admin),reports4=report(now,admin,4),reports1=report(now,admin,1),reports2=report(now,admin,2),reports3=report(now,admin,3),contact=profile.get('contact',state.get('contact',{})) if admin or res['showContact'] else {})
     if not light:
         res.update(extraGroups=EXTRA,signKinds=KINDS)
         res['revision']=public_revision(now)
@@ -1158,7 +1165,7 @@ def next_slot(i,now):
 def moderator_view(now):
     out=dict(role='moderator',now=now,rows=state['rows'],status=state['status'],
              hkPlan={'mode':state.get('hkPlan',{}).get('mode')},sites=[
-        dict(host=p['host'],contact=p.get('contact',state.get('contact',{}))) for p in state['siteProfiles']])
+        dict(host=p['host'],showContact=p.get('showContact',False),contact=p.get('contact',state.get('contact',{}))) for p in state['siteProfiles']])
     for i,(cfg,pending,_) in GAMES.items():
         out[cfg]={k:state[cfg][k] for k in ('name','clock','seconds','effect','enabled')}
         out[cfg]['slot']=next_slot(i,now)
@@ -1188,12 +1195,15 @@ def moderator_action(data,now,user):
         state['staffLog'][-1].update(previous=old,after=data.get('a'))
         save()
         return moderator_view(now)
-    if action=='siteContact' and set(data)=={'action','site','host','contact'}:
+    if action=='siteContact' and set(data) in ({'action','site','host','contact'},{'action','site','host','contact','showContact'}):
         i=data['site']
         require(type(i)==int and 0<=i<4)
         site=state['siteProfiles'][i]
         require(site['host']==data['host'])
+        visible=data.get('showContact',site.get('showContact',False))
+        require(type(visible) is bool)
         site['contact']=checked_contact(data['contact'])
+        site['showContact']=visible
     elif action=='schedule' and set(data)=={'action','i','date','id','a'}:
         i=data['i']
         require(type(i)==int and i in GAMES and state[GAMES[i][0]]['enabled'])
@@ -1242,8 +1252,15 @@ def process(data,now,moderator=None):
         recommendations(now,game)
     elif action=='editPick':
         edit_pick(data,now,game)
+    elif action=='notice':
+        require(not moderator and type(data['enabled']) is bool and type(data['text']) is str)
+        text=data['text'].strip()
+        require(len(text)<=250 and (text or not data['enabled']))
+        if text:state['settings']['notice']=text
+        state['noticeEnabled']=data['enabled']
     elif action=='settings':
         c=data['settings']
+        c['notice']=state['settings']['notice']
         require(c['theme'] in ('mint','classic','spring','night','jade') and c['admin'] in ('gold','light','blue'))
         require(isinstance(c['notice'],str) and 0<len(c['notice'].strip())<=250)
         changes=[]
@@ -1456,8 +1473,8 @@ class Handler(BaseHTTPRequestHandler):
         story=re.fullmatch(r'/api[?]story=([0-9]|[12][0-9]|3[0-5])',self.path)
         duo=re.fullmatch(r'/api[?]duo=([0-9]|1[0-9]|2[0-4])',self.path)
         scholar=re.fullmatch(r'/api[?]scholar=([12])',self.path)
-        if duo or story or art or scene or scholar or self.path=='/api?portraits=1':
-            source=Path('site/art')/('duo'+duo[1]+'.jpg' if duo else 'story'+story[1]+'.jpg' if story else 'scholar'+scholar[1]+'.jpg' if scholar else 'festival'+scene[1]+'.jpg' if scene else art[1]+'.jpg' if art else 'portraits.png')
+        if duo or story or art or scene or scholar or self.path in ('/api?portraits=1','/api?header=112'):
+            source=Path('site/art')/('duo'+duo[1]+'.jpg' if duo else 'story'+story[1]+'.jpg' if story else 'scholar'+scholar[1]+'.jpg' if scholar else 'festival'+scene[1]+'.jpg' if scene else art[1]+'.jpg' if art else 'header112.png' if self.path=='/api?header=112' else 'portraits.png')
             if not source.is_file():return self.send_error(404)
             self.send_response(200)
             self.send_header('Content-Type','image/jpeg' if duo or story or art or scene or scholar else 'image/png')
